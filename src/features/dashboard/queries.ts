@@ -89,7 +89,10 @@ export const getDailyDashboard = cache(async () => {
       p_from: maximumAlertLookbackStart,
       p_to: operationalDate,
     }),
-    supabase.rpc("get_maquinola_dashboard", { p_date: operationalDate }),
+    supabase.rpc("get_maquinola_dashboard", {
+      p_date: operationalDate,
+      p_from: maximumAlertLookbackStart,
+    }),
   ]);
 
   if (dashboardResult.error) {

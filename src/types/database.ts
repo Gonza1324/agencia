@@ -1486,7 +1486,7 @@ export type Database = {
         }[]
       }
       get_maquinola_dashboard: {
-        Args: { p_date?: string }
+        Args: { p_date: string; p_from: string }
         Returns: {
           dashboard_status: string
           debt_today: number
@@ -1494,6 +1494,7 @@ export type Database = {
           last_settlement_date: string
           maquinola_id: string
           maquinola_number: string
+          missing_dates: string[]
           overdue_alerts_enabled: boolean
           overdue_min_days: number
           received_today: number

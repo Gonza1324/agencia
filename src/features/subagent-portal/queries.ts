@@ -37,6 +37,10 @@ export const getMySubagentAccounts = cache(async () => {
     overdue_min_days: 1,
   };
   const operationalDate = getArgentinaDateKey();
+  const overdueLookbackStart = getOverdueLookbackStart(
+    operationalDate,
+    alertPreferences.overdue_lookback_days,
+  );
 
   const subagentIds = links.map((link) => link.subagent_id);
 
@@ -112,12 +116,10 @@ export const getMySubagentAccounts = cache(async () => {
       .limit(300),
     supabase.rpc("get_maquinola_dashboard", {
       p_date: operationalDate,
+      p_from: overdueLookbackStart,
     }),
     supabase.rpc("get_settlement_gap_summary", {
-      p_from: getOverdueLookbackStart(
-        operationalDate,
-        alertPreferences.overdue_lookback_days,
-      ),
+      p_from: overdueLookbackStart,
       p_to: operationalDate,
     }),
   ]);
@@ -167,10 +169,7 @@ export const getMySubagentAccounts = cache(async () => {
     maquinolaAlerts: maquinolaDashboardResult.data.filter(
       (row) =>
         row.overdue_alerts_enabled &&
-        row.delay_days >= row.overdue_min_days &&
-        ["late", "late_serious", "late_critical"].includes(
-          row.dashboard_status,
-        ),
+        row.delay_days >= row.overdue_min_days,
     ),
   };
 });

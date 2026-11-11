@@ -24,6 +24,7 @@ export function MaquinolaSettlementForm({
   settlement,
   today,
   initialMaquinolaId,
+  initialSettlementDate,
 }: {
   maquinolas: Unit[];
   mode: "create" | "edit";
@@ -33,6 +34,7 @@ export function MaquinolaSettlementForm({
   };
   today: string;
   initialMaquinolaId?: string;
+  initialSettlementDate?: string;
 }) {
   const [state, action] = useActionState<MaquinolaFormState, FormData>(mode === "create" ? createMaquinolaSettlementAction : updateMaquinolaSettlementAction, initialMaquinolaFormState);
   const formRef = useRef<HTMLFormElement>(null);
@@ -91,7 +93,7 @@ export function MaquinolaSettlementForm({
     <input type="hidden" name="paymentMethod" value={paymentMethod} />
     {settlement ? <input type="hidden" name="id" value={settlement.id} /> : null}
     <div className="grid gap-5 md:grid-cols-2">
-      <Field label="Fecha operativa" name="settlementDate" type="date" defaultValue={settlement?.settlementDate ?? today} max={today} errors={state.fieldErrors?.settlementDate} />
+      <Field label="Fecha operativa" name="settlementDate" type="date" defaultValue={settlement?.settlementDate ?? initialSettlementDate ?? today} max={today} errors={state.fieldErrors?.settlementDate} />
       <label><span className="text-sm font-medium">Maquinola</span><select className="mt-1 h-10 w-full rounded-md border bg-background px-3" name="maquinolaId" value={maquinolaId} onChange={(e) => setMaquinolaId(e.target.value)} required><option value="" disabled>Seleccionar Maquinola</option>{maquinolas.map((unit) => <option key={unit.id} value={unit.id}>{unit.number} · {unit.subagent.name}</option>)}</select><ErrorText errors={state.fieldErrors?.maquinolaId} /></label>
     </div>
     <fieldset className="rounded-lg border p-5"><legend className="px-2 font-semibold">Información del cierre</legend><div className="grid gap-5 md:grid-cols-2">

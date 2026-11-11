@@ -125,13 +125,25 @@ export default async function MyAccountPage() {
                     </p>
                     <p className="mt-1 text-sm">
                       {alert.delay_days}{" "}
-                      {alert.delay_days === 1 ? "día" : "días"} de atraso
+                      {alert.delay_days === 1
+                        ? "cierre faltante"
+                        : "cierres faltantes"}
                     </p>
                     <p className="mt-1 text-xs text-violet-700">
                       Último cierre:{" "}
                       {alert.last_settlement_date
                         ? formatDateKey(alert.last_settlement_date)
                         : "sin cierres registrados"}
+                    </p>
+                    <p className="mt-2 text-xs text-violet-700">
+                      Fechas pendientes:{" "}
+                      {alert.missing_dates
+                        .slice(0, 6)
+                        .map((date) => formatDateKey(date))
+                        .join(", ")}
+                      {alert.missing_dates.length > 6
+                        ? ` y ${alert.missing_dates.length - 6} más`
+                        : ""}
                     </p>
                   </div>
                 ))}

@@ -76,8 +76,7 @@ export default async function DashboardPage() {
   const maquinolaAlertRows = dashboard.maquinolaRows.filter(
     (row) =>
       row.overdue_alerts_enabled &&
-      row.delay_days >= row.overdue_min_days &&
-      ["late", "late_serious", "late_critical"].includes(row.dashboard_status),
+      row.delay_days >= row.overdue_min_days,
   );
 
   return (
@@ -379,8 +378,10 @@ export default async function DashboardPage() {
                       <Badge
                         variant={row.delay_days >= 3 ? "danger" : "warning"}
                       >
-                        {row.delay_days} {row.delay_days === 1 ? "día" : "días"}{" "}
-                        de atraso
+                        {row.delay_days}{" "}
+                        {row.delay_days === 1
+                          ? "cierre faltante"
+                          : "cierres faltantes"}
                       </Badge>
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">
@@ -389,13 +390,50 @@ export default async function DashboardPage() {
                         ? formatDateKey(row.last_settlement_date)
                         : "nunca rindió"}
                     </p>
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Fechas pendientes:{" "}
+                      {row.missing_dates
+                        .slice(0, 6)
+                        .map((date) => formatDateKey(date))
+                        .join(", ")}
+                      {row.missing_dates.length > 6
+                        ? ` y ${row.missing_dates.length - 6} más`
+                        : ""}
+                    </p>
+                    <details className="mt-3 rounded-md border border-current/15 bg-white/60 p-3">
+                      <summary className="cursor-pointer text-sm font-semibold text-primary">
+                        Ver y cargar {row.delay_days}{" "}
+                        {row.delay_days === 1
+                          ? "fecha faltante"
+                          : "fechas faltantes"}
+                      </summary>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {row.missing_dates.map((date) => (
+                          <Link
+                            key={date}
+                            href={`/maquinolas/cierres/nuevo?maquinola=${row.maquinola_id}&date=${date}`}
+                            prefetch={false}
+                            className={cn(
+                              buttonVariants({
+                                size: "sm",
+                                variant: "secondary",
+                              }),
+                              "h-auto gap-1.5 py-1.5",
+                            )}
+                          >
+                            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                            {formatDateKey(date)}
+                          </Link>
+                        ))}
+                      </div>
+                    </details>
                   </div>
                   <Link
-                    href={`/maquinolas/cierres/nuevo?maquinola=${row.maquinola_id}`}
+                    href={`/maquinolas/cierres/nuevo?maquinola=${row.maquinola_id}&date=${row.missing_dates[0]}`}
                     prefetch={false}
                     className={cn(buttonVariants({ size: "sm" }))}
                   >
-                    Registrar cierre
+                    Cargar fecha más reciente
                   </Link>
                 </div>
               ))}
