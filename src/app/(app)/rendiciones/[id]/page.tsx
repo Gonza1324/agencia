@@ -90,7 +90,15 @@ export default async function SettlementDetailPage({
         </p>
       ) : null}
 
-      <section className="grid gap-4 md:grid-cols-3">
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Summary
+          label="Fin de jornada"
+          value={
+            settlement.sales_amount === null
+              ? "No informado"
+              : formatMoney(Number(settlement.sales_amount))
+          }
+        />
         <Summary
           label="Importe recibido"
           value={formatMoney(Number(settlement.received_amount))}
@@ -125,7 +133,6 @@ export default async function SettlementDetailPage({
         <section className="rounded-lg border bg-card p-6">
           <h2 className="text-xl font-semibold">Detalle del cierre</h2>
           <dl className="mt-5 grid gap-4 sm:grid-cols-2">
-            <Detail label="Venta" value={settlement.sales_amount} />
             <Detail
               label={`Comisión${
                 settlement.commission_percentage === null
