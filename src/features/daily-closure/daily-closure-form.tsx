@@ -24,8 +24,8 @@ export function DailyClosureForm({
   expectedBank: number;
   expectedCash: number;
 }) {
-  const [countedCash, setCountedCash] = useState(String(expectedCash));
-  const [reportedBank, setReportedBank] = useState(String(expectedBank));
+  const [countedCash, setCountedCash] = useState("");
+  const [reportedBank, setReportedBank] = useState("");
   const [state, formAction] = useActionState<DailyClosureFormState, FormData>(
     closeBusinessDayAction,
     initialDailyClosureFormState,
@@ -37,7 +37,9 @@ export function DailyClosureForm({
     }),
     [countedCash, expectedBank, expectedCash, reportedBank],
   );
-  const hasDifference = differences.cash !== 0 || differences.bank !== 0;
+  const ready = countedCash !== "" && reportedBank !== "";
+  const hasDifference =
+    ready && (differences.cash !== 0 || differences.bank !== 0);
 
   return (
     <form
@@ -72,7 +74,8 @@ export function DailyClosureForm({
             step="0.01"
             required
           />
-          <Difference value={differences.cash} />
+          <span className="text-sm">Esperado: {formatMoney(expectedCash)}</span>
+          {countedCash !== "" && <Difference value={differences.cash} />}
         </Field>
         <Field
           label="Banco informado"
@@ -88,7 +91,8 @@ export function DailyClosureForm({
             step="0.01"
             required
           />
-          <Difference value={differences.bank} />
+          <span className="text-sm">Esperado: {formatMoney(expectedBank)}</span>
+          {reportedBank !== "" && <Difference value={differences.bank} />}
         </Field>
       </div>
 
@@ -109,7 +113,11 @@ export function DailyClosureForm({
         />
       </Field>
 
-      {hasDifference ? (
+      {!ready ? (
+        <p role="status">
+          Falta contar. Ingresá ambos importes, incluso si son cero.
+        </p>
+      ) : hasDifference ? (
         <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
           Hay diferencias entre el saldo esperado y el informado. La nota es
           obligatoria y quedará auditada.
@@ -127,7 +135,7 @@ export function DailyClosureForm({
       ) : null}
 
       <div className="flex justify-end border-t pt-4">
-        <CloseButton />
+        <CloseButton ready={ready} />
       </div>
     </form>
   );
@@ -165,11 +173,11 @@ function Field({
   );
 }
 
-function CloseButton() {
+function CloseButton({ ready }: { ready: boolean }) {
   const { pending } = useFormStatus();
 
   return (
-    <Button type="submit" disabled={pending}>
+    <Button type="submit" disabled={pending || !ready}>
       {pending ? (
         <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
       ) : null}

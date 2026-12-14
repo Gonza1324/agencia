@@ -27,3 +27,5 @@ export default function NewSubagentPage() {
     </div>
   );
 }
+
+export const metadata = { title: "Nuevo subagente" };

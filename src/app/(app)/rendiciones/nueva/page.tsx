@@ -62,3 +62,5 @@ export default async function NewSettlementPage({
     </div>
   );
 }
+
+export const metadata = { title: "Nueva rendición" };

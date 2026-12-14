@@ -12,8 +12,8 @@ export default function NotFoundPage() {
         <p className="mt-3 text-sm text-muted-foreground">
           La dirección no existe o el registro solicitado ya no está disponible.
         </p>
-        <Link href="/dashboard" className={cn(buttonVariants(), "mt-6")}>
-          Ir al dashboard
+        <Link href="/" className={cn(buttonVariants(), "mt-6")}>
+          Volver al inicio
         </Link>
       </section>
     </main>

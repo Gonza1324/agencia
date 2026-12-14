@@ -1,3 +1,4 @@
+import { allPages } from "@/lib/pages";
 import { cache } from "react";
 
 import { requireInternalUser } from "@/features/auth/guards";
@@ -50,6 +51,7 @@ export const getDailyDashboard = cache(async () => {
   }
 
   const [
+    cashReceived,
     dashboardResult,
     closureResult,
     expensesResult,
@@ -59,6 +61,13 @@ export const getDailyDashboard = cache(async () => {
     gapSummaryResult,
     maquinolaDashboardResult,
   ] = await Promise.all([
+    supabase
+      .rpc("operational_totals", {
+        p_kind: "cash",
+        p_from: operationalDate,
+        p_to: operationalDate,
+      })
+      .single(),
     supabase.rpc("get_subagent_dashboard", { p_date: operationalDate }),
     businessDay
       ? supabase
@@ -69,13 +78,17 @@ export const getDailyDashboard = cache(async () => {
           .eq("business_day_id", businessDay.id)
           .maybeSingle()
       : Promise.resolve({ data: null, error: null }),
-    supabase
-      .from("expense_obligations")
-      .select("id, description, amount, due_date")
-      .eq("status", "pending")
-      .lte("due_date", expenseHorizonDate)
-      .order("due_date")
-      .limit(300),
+    allPages((from, to) =>
+      supabase
+        .from("expense_obligations")
+
+        .select("id, description, amount, due_date")
+        .eq("status", "pending")
+        .lte("due_date", expenseHorizonDate)
+        .order("due_date")
+        .order("id")
+        .range(from, to),
+    ).catch(() => null),
     supabase.rpc("get_cash_summary"),
     supabase.rpc("get_daily_report", {
       p_date: operationalDate,
@@ -106,7 +119,6 @@ export const getDailyDashboard = cache(async () => {
   }
 
   if (
-    expensesResult.error ||
     cashSummaryResult.error ||
     dailyReportResult.error ||
     alertPreferencesResult.error ||
@@ -142,7 +154,18 @@ export const getDailyDashboard = cache(async () => {
     (total, row) => total + Number(row.received_today),
     0,
   );
-  const maquinolaRows = maquinolaDashboardResult.data;
+  const from = getOverdueLookbackStart(
+    operationalDate,
+    alertPreferences.overdue_lookback_days,
+  );
+  const maquinolaRows = maquinolaDashboardResult.data
+    .map((row) => {
+      const missing_dates = row.missing_dates.filter(
+        (day) => day >= from && day < operationalDate,
+      );
+      return { ...row, missing_dates, delay_days: missing_dates.length };
+    })
+    .sort((a, b) => b.delay_days - a.delay_days);
   const maquinolaSettledToday = maquinolaRows.filter((row) =>
     ["settled", "settled_with_debt"].includes(row.dashboard_status),
   ).length;
@@ -154,13 +177,16 @@ export const getDailyDashboard = cache(async () => {
   const dailyFinancial = dailyReportResult.data[0];
   const availableCash = Number(cashSummary?.total_balance ?? 0);
   const expenseForecast = calculateExpenseForecast(
-    expensesResult.data,
+    expensesResult ?? [],
     availableCash,
     operationalDate,
   );
 
   return {
+    alertStart: from,
     alertPreferences,
+    expensesUnavailable: expensesResult === null,
+    cashReceived: cashReceived.data?.received,
     alertCount: alertRows.length,
     alertRows,
     businessDay,
@@ -168,7 +194,7 @@ export const getDailyDashboard = cache(async () => {
     closure: closureResult.data,
     dailyFinancial,
     expenseForecast,
-    expenses: expensesResult.data,
+    expenses: expensesResult ?? [],
     operationalDate,
     pendingToday,
     receivedToday,

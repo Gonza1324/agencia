@@ -17,11 +17,21 @@ const operationalDateSchema = z
 export const dailyClosureSchema = z.object({
   businessDate: operationalDateSchema,
   countedCashAmount: z.preprocess(
-    (value) => Number(value),
+    (value) =>
+      value == null ||
+      String(value).trim() === "" ||
+      !/^\d+(?:\.\d{1,2})?$/.test(String(value))
+        ? NaN
+        : Number(value),
     z.number().finite().nonnegative("El efectivo no puede ser negativo"),
   ),
   reportedBankAmount: z.preprocess(
-    (value) => Number(value),
+    (value) =>
+      value == null ||
+      String(value).trim() === "" ||
+      !/^\d+(?:\.\d{1,2})?$/.test(String(value))
+        ? NaN
+        : Number(value),
     z.number().finite().nonnegative("El banco no puede ser negativo"),
   ),
   note: z

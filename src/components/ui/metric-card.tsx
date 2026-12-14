@@ -17,24 +17,24 @@ export function MetricCard({
 }: MetricCardProps) {
   return (
     <article
-      className={`rounded-lg border p-5 ${
+      className={`rounded-xl border p-4 ${
         danger ? "border-red-300 bg-red-50" : "bg-card"
       }`}
     >
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap-reverse items-center justify-between gap-2">
         <div>
           <p className="text-sm text-muted-foreground">{label}</p>
-          <p className="mt-2 text-2xl font-semibold tracking-normal">{value}</p>
+          <p className="mt-1 text-xl font-semibold tracking-normal">{value}</p>
         </div>
         <div
-          className={`rounded-md p-2 ${
+          className={`hidden rounded-md p-1 sm:block ${
             danger ? "bg-red-100 text-red-700" : "bg-muted text-primary"
           }`}
         >
           <Icon className="h-5 w-5" aria-hidden="true" />
         </div>
       </div>
-      <p className="mt-4 text-sm text-muted-foreground">{helper}</p>
+      <p className="mt-2 text-sm text-muted-foreground">{helper}</p>
     </article>
   );
 }

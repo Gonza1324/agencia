@@ -52,3 +52,5 @@ export default async function EditSubagentPage({
     </div>
   );
 }
+
+export const metadata = { title: "Editar subagente" };

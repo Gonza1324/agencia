@@ -25,3 +25,5 @@ export default async function NewExpensePage() {
     </div>
   );
 }
+
+export const metadata = { title: "Nuevo gasto" };

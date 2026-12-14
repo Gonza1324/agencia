@@ -22,7 +22,7 @@ export const getReportsData = cache(
       from: rawRange.from,
       to: rawRange.to > today ? today : rawRange.to,
     };
-    const { supabase } = await requireInternalUser();
+    const { supabase, profile } = await requireInternalUser();
 
     if (view === "daily") {
       const [reportResult, closureResult] = await Promise.all([
@@ -45,6 +45,7 @@ export const getReportsData = cache(
       }
 
       return {
+        canLink: profile.role !== "viewer",
         anchorDate,
         daily: reportResult.data[0],
         dailyClosure: closureResult.data,
@@ -93,6 +94,7 @@ export const getReportsData = cache(
     }
 
     return {
+      canLink: profile.role !== "viewer",
       anchorDate,
       daily: null,
       dailyClosure: null,

@@ -10,7 +10,12 @@ const optionalMoney = z.preprocess(
 );
 
 const requiredMoney = z.preprocess(
-  (value) => Number(value),
+  (value) =>
+    value == null ||
+    String(value).trim() === "" ||
+    !/^\d+(?:\.\d{1,2})?$/.test(String(value))
+      ? NaN
+      : Number(value),
   z
     .number({ invalid_type_error: "Ingresá un importe válido" })
     .finite()
@@ -43,7 +48,8 @@ export const settlementSchema = z
       .transform((value) => value || undefined),
   })
   .superRefine((value, context) => {
-    const receivedAmount = value.cashAmount + value.bankAmount;
+    const receivedAmount =
+      Math.round((value.cashAmount + value.bankAmount) * 100) / 100;
 
     if (receivedAmount <= 0 && value.expectedAmount !== 0) {
       context.addIssue({

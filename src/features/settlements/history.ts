@@ -35,7 +35,10 @@ function isValidDateKey(value: string | undefined) {
     return false;
   }
 
-  return new Date(`${value}T12:00:00Z`).toISOString().slice(0, 10) === value;
+  return (
+    Number.isFinite(Date.parse(value)) &&
+    new Date(`${value}T12:00:00Z`).toISOString().slice(0, 10) === value
+  );
 }
 
 export function normalizeSettlementHistoryFilters(

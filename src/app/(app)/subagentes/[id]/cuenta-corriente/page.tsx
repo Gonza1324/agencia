@@ -1,3 +1,7 @@
+import { withBalances } from "@/features/subagent-accounts/balances";
+
+import { Pager } from "@/components/ui/history";
+import { pageNumber } from "@/lib/pages";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -13,6 +17,8 @@ import { cn } from "@/lib/utils";
 type SubagentAccountPageProps = {
   params: Promise<{ id: string }>;
   searchParams: Promise<{
+    page?: string;
+    origin?: string;
     created?: string;
     voided?: string;
     voidError?: string;
@@ -43,6 +49,18 @@ export default async function SubagentAccountPage({
   }
 
   const balance = Number(data.summary.balance);
+  const { origin = "", page: p } = await searchParams;
+  const page = pageNumber(p);
+  const history = withBalances(data.movements, balance).filter((m) =>
+    origin === "machine"
+      ? m.related_settlement_id
+      : origin === "unit"
+        ? m.related_maquinola_settlement_id
+        : origin === "manual"
+          ? !m.related_settlement_id && !m.related_maquinola_settlement_id
+          : true,
+  );
+  const base = "/subagentes/" + id + "/cuenta-corriente?origin=";
 
   return (
     <div className="space-y-6">
@@ -112,29 +130,45 @@ export default async function SubagentAccountPage({
         />
       </section>
 
-      <div className="grid gap-6 xl:grid-cols-[0.85fr_1.15fr]">
-        <Card className="self-start">
-          <CardHeader>
-            <CardTitle>Registrar movimiento</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <SubagentAccountForm
-              accounts={data.accounts}
-              balance={balance}
-              subagentId={data.subagent.id}
-              today={getArgentinaDateKey()}
-            />
-          </CardContent>
-        </Card>
-
+      <div className="space-y-4">
+        <details className="panel">
+          <summary>Registrar movimiento</summary>
+          <SubagentAccountForm
+            accounts={data.accounts}
+            balance={balance}
+            subagentId={data.subagent.id}
+            today={getArgentinaDateKey()}
+          />
+        </details>
         <Card>
           <CardHeader>
             <CardTitle>Historial</CardTitle>
           </CardHeader>
           <CardContent>
-            {data.movements.length ? (
+            <nav className="tabs">
+              {Object.entries({
+                "": "Todos",
+                machine: "Máquinas",
+                unit: "Maquinolas",
+                manual: "Otros",
+              }).map(([k, v]) => (
+                <Link
+                  key={k}
+                  href={base + k}
+                  aria-current={origin === k ? "page" : undefined}
+                >
+                  {v}
+                </Link>
+              ))}
+            </nav>
+            <Pager
+              total={history.length}
+              page={page}
+              base={base + encodeURIComponent(origin)}
+            />
+            {history.length ? (
               <ol className="space-y-3">
-                {data.movements.map((movement) => {
+                {history.slice((page - 1) * 40, page * 40).map((movement) => {
                   const isVoided = movement.voided_at !== null;
                   const canVoid =
                     !isVoided &&
@@ -173,6 +207,17 @@ export default async function SubagentAccountPage({
                         </strong>
                       </div>
 
+                      {!isVoided && (
+                        <p className="text-sm">
+                          Saldo tras el movimiento:{" "}
+                          {formatMoney(Math.abs(movement.after))}{" "}
+                          {movement.after < 0
+                            ? "a favor"
+                            : movement.after > 0
+                              ? "de deuda"
+                              : "· al día"}
+                        </p>
+                      )}
                       {movement.notes ? (
                         <p className="mt-3 whitespace-pre-wrap text-sm text-muted-foreground">
                           {movement.notes}
@@ -194,7 +239,8 @@ export default async function SubagentAccountPage({
                           href={`/maquinolas/cierres/${movement.maquinola_settlement.id}`}
                           className="mt-3 inline-block text-sm font-medium text-primary hover:underline"
                         >
-                          Ver cierre de Maquinola {movement.maquinola_settlement.maquinola.number} del{" "}
+                          Ver cierre de Maquinola{" "}
+                          {movement.maquinola_settlement.maquinola.number} del{" "}
                           {formatDateKey(
                             movement.maquinola_settlement.settlement_date,
                           )}
@@ -263,3 +309,5 @@ function SummaryCard({
     </Card>
   );
 }
+
+export const metadata = { title: "Cuenta corriente" };

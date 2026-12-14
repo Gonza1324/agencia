@@ -47,3 +47,5 @@ export default async function EditExpensePage({
     </div>
   );
 }
+
+export const metadata = { title: "Editar gasto" };

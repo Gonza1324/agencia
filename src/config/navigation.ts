@@ -6,7 +6,7 @@ const operatorRoles: UserRole[] = ["owner_admin", "cash_operator"];
 export const navigationItems = [
   {
     href: "/dashboard",
-    label: "Dashboard",
+    label: "Inicio",
     icon: "dashboard",
     roles: allStaffRoles,
   },
@@ -42,7 +42,7 @@ export const navigationItems = [
   },
   {
     href: "/cierre-diario",
-    label: "Cierre diario",
+    label: "Arqueo de caja",
     icon: "closure",
     roles: operatorRoles,
   },

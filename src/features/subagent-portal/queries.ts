@@ -1,3 +1,4 @@
+import { allPages } from "@/lib/pages";
 import { cache } from "react";
 
 import { requireSubagentUser } from "@/features/auth/guards";
@@ -63,22 +64,28 @@ export const getMySubagentAccounts = cache(async () => {
     maquinolaDashboardResult,
     gapSummaryResult,
   ] = await Promise.all([
-    supabase
-      .from("daily_settlements")
-      .select(
-        "id, subagent_id, settlement_date, status, sales_amount, commission_amount, prizes_paid_amount, expected_amount, received_amount, debt_amount, notes, payments:settlement_payments(method, amount, voided_at)",
-      )
-      .in("subagent_id", subagentIds)
-      .order("settlement_date", { ascending: false })
-      .limit(200),
-    supabase
-      .from("subagent_account_movements")
-      .select(
-        "id, subagent_id, type, direction, amount, notes, created_at, voided_at, business_day:business_days(date), settlement:daily_settlements(id, settlement_date)",
-      )
-      .in("subagent_id", subagentIds)
-      .order("created_at", { ascending: false })
-      .limit(300),
+    allPages((a, b) =>
+      supabase
+        .from("daily_settlements")
+        .select(
+          "id, subagent_id, settlement_date, status, sales_amount, commission_amount, prizes_paid_amount, expected_amount, received_amount, debt_amount, notes",
+        )
+        .in("subagent_id", subagentIds)
+        .order("settlement_date", { ascending: false })
+        .order("id")
+        .range(a, b),
+    ),
+    allPages((a, b) =>
+      supabase
+        .from("subagent_account_movements")
+        .select(
+          "id, subagent_id, type, direction, amount, notes, created_at, voided_at, business_day:business_days(date), settlement:daily_settlements(id, settlement_date)",
+        )
+        .in("subagent_id", subagentIds)
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(a, b),
+    ),
     Promise.all(
       subagentIds.map(async (subagentId) => {
         const { data, error } = await supabase.rpc(
@@ -106,14 +113,17 @@ export const getMySubagentAccounts = cache(async () => {
       .select("id, number, subagent_id, status, assigned_at")
       .in("subagent_id", subagentIds)
       .order("number"),
-    supabase
-      .from("maquinola_settlements")
-      .select(
-        "id, maquinola_id, subagent_id, settlement_date, status, sales_amount, prizes_paid_amount, expected_amount, received_amount, debt_amount, prize_credit_amount, overpayment_credit_amount, notes, payments:maquinola_settlement_payments(method, amount, voided_at)",
-      )
-      .in("subagent_id", subagentIds)
-      .order("settlement_date", { ascending: false })
-      .limit(300),
+    allPages((a, b) =>
+      supabase
+        .from("maquinola_settlements")
+        .select(
+          "id, maquinola_id, subagent_id, settlement_date, status, sales_amount, prizes_paid_amount, expected_amount, received_amount, debt_amount, prize_credit_amount, overpayment_credit_amount, notes",
+        )
+        .in("subagent_id", subagentIds)
+        .order("settlement_date", { ascending: false })
+        .order("id")
+        .range(a, b),
+    ),
     supabase.rpc("get_maquinola_dashboard", {
       p_date: operationalDate,
       p_from: overdueLookbackStart,
@@ -125,11 +135,8 @@ export const getMySubagentAccounts = cache(async () => {
   ]);
 
   if (
-    settlementsResult.error ||
-    movementsResult.error ||
     dashboardResult.error ||
     maquinolasResult.error ||
-    maquinolaSettlementsResult.error ||
     maquinolaDashboardResult.error ||
     gapSummaryResult.error
   ) {
@@ -142,17 +149,17 @@ export const getMySubagentAccounts = cache(async () => {
       summary:
         summaries.find((item) => item.subagentId === link.subagent_id)
           ?.summary ?? null,
-      settlements: settlementsResult.data.filter(
+      settlements: settlementsResult.filter(
         (settlement) => settlement.subagent_id === link.subagent_id,
       ),
-      movements: movementsResult.data.filter(
+      movements: movementsResult.filter(
         (movement) => movement.subagent_id === link.subagent_id,
       ),
       maquinolas: maquinolasResult.data
         .filter((unit) => unit.subagent_id === link.subagent_id)
         .map((unit) => ({
           ...unit,
-          settlements: maquinolaSettlementsResult.data.filter(
+          settlements: maquinolaSettlementsResult.filter(
             (settlement) => settlement.maquinola_id === unit.id,
           ),
         })),
@@ -168,8 +175,7 @@ export const getMySubagentAccounts = cache(async () => {
       : [],
     maquinolaAlerts: maquinolaDashboardResult.data.filter(
       (row) =>
-        row.overdue_alerts_enabled &&
-        row.delay_days >= row.overdue_min_days,
+        row.overdue_alerts_enabled && row.delay_days >= row.overdue_min_days,
     ),
   };
 });

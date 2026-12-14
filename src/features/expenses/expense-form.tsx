@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { nextDue } from "./next-date";
+import { formatMoney, formatDateKey } from "@/lib/formatters";
+import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { LoaderCircle } from "lucide-react";
 
@@ -36,6 +38,10 @@ export function ExpenseForm({
   };
   today: string;
 }) {
+  const [months, setMonths] = useState(obligation?.recurrence_months ?? 0);
+  const [date, setDate] = useState(obligation?.due_date ?? today);
+  const [amount, setAmount] = useState(String(obligation?.amount ?? ""));
+  const next = nextDue(date, months);
   const action = obligation
     ? updateExpenseObligationAction
     : createExpenseObligationAction;
@@ -84,7 +90,8 @@ export function ExpenseForm({
             name="amount"
             min="0.01"
             step="0.01"
-            defaultValue={obligation?.amount}
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
             required
           />
         </Field>
@@ -93,7 +100,8 @@ export function ExpenseForm({
             className={fieldClassName}
             type="date"
             name="dueDate"
-            defaultValue={obligation?.due_date ?? today}
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
             required
           />
         </Field>
@@ -101,7 +109,8 @@ export function ExpenseForm({
           <select
             className={fieldClassName}
             name="recurrenceMonths"
-            defaultValue={obligation?.recurrence_months?.toString() ?? ""}
+            value={months || ""}
+            onChange={(e) => setMonths(+e.target.value)}
           >
             <option value="">Una sola vez</option>
             <option value="1">Mensual</option>
@@ -113,6 +122,30 @@ export function ExpenseForm({
         </Field>
       </div>
 
+      {!categories.length && (
+        <Link className="underline" href="/configuracion/categorias-caja">
+          Creá una categoría de egresos para continuar
+        </Link>
+      )}
+      <aside className="panel text-sm">
+        {obligation && (
+          <p>
+            Antes: {formatMoney(obligation.amount)} ·{" "}
+            {formatDateKey(obligation.due_date)} ·{" "}
+            {obligation.recurrence_months
+              ? obligation.recurrence_months + " mes(es)"
+              : "Sin repetición"}
+            . Se modifica esta obligación, no los pagos anteriores.
+          </p>
+        )}
+        <p>
+          Al pagar {formatMoney(+amount)}{" "}
+          {next
+            ? "se generará otra obligación para el " + formatDateKey(next)
+            : "no se generarán nuevas obligaciones"}
+          .
+        </p>
+      </aside>
       <Field label="Notas" errors={state.fieldErrors?.notes}>
         <textarea
           className="mt-1 min-h-24 w-full rounded-md border bg-background px-3 py-2 text-sm"

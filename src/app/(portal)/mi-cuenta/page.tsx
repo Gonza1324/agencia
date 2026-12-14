@@ -1,3 +1,6 @@
+
+import { MissingDates, Pager } from "@/components/ui/history";
+import { pageNumber } from "@/lib/pages";
 import {
   AlertTriangle,
   BadgeDollarSign,
@@ -28,14 +31,18 @@ const settlementLabels: Record<string, string> = {
   voided: "Anulada",
 };
 
-export default async function MyAccountPage() {
+export default async function MyAccountPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string>>;
+}) {
+  const pages = await searchParams;
   const portal = await getMySubagentAccounts();
   const accounts = portal.accounts;
 
   return (
     <div className="space-y-6">
       <header>
-        <p className="text-sm font-medium text-primary">Mi cuenta</p>
         <h1 className="mt-1 text-3xl font-semibold">
           Máquinas y cuenta corriente
         </h1>
@@ -44,6 +51,21 @@ export default async function MyAccountPage() {
         </p>
       </header>
 
+      {accounts.map(({ subagent, summary }) => (
+        <div key={subagent.id} className="ledger">
+          <span>
+            {subagent.name} · {subagent.machine_code}
+          </span>
+          <strong>
+            {!summary
+              ? "Saldo no disponible"
+              : summary.balance === 0
+                ? "Al día"
+                : (summary.balance > 0 ? "Debe " : "A favor ") +
+                  formatMoney(Math.abs(summary.balance))}
+          </strong>
+        </div>
+      ))}
       {portal.alerts.length ? (
         <section className="rounded-xl border-2 border-red-300 bg-red-50 p-5 text-red-950">
           <div className="flex items-start gap-3">
@@ -81,16 +103,7 @@ export default async function MyAccountPage() {
                         ? "cierre faltante"
                         : "cierres faltantes"}
                     </p>
-                    <p className="mt-1 text-xs text-red-700">
-                      Fechas pendientes:{" "}
-                      {alert.missing_dates
-                        .slice(0, 6)
-                        .map((date) => formatDateKey(date))
-                        .join(", ")}
-                      {alert.missing_dates.length > 6
-                        ? ` y ${alert.missing_dates.length - 6} más`
-                        : ""}
-                    </p>
+                    <MissingDates dates={alert.missing_dates} />
                   </div>
                 ))}
               </div>
@@ -100,13 +113,13 @@ export default async function MyAccountPage() {
       ) : null}
 
       {portal.maquinolaAlerts.length ? (
-        <section className="rounded-xl border-2 border-violet-300 bg-violet-50 p-5 text-violet-950">
+        <section className="rounded-xl border-2 border-amber-300 bg-amber-50 p-5 text-amber-950">
           <div className="flex items-start gap-3">
-            <div className="rounded-full bg-violet-100 p-2 text-violet-800">
+            <div className="rounded-full bg-amber-100 p-2 text-amber-800">
               <AlertTriangle className="h-6 w-6" aria-hidden="true" />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold uppercase tracking-wide text-violet-700">
+              <p className="text-xs font-semibold uppercase tracking-wide text-amber-700">
                 Alerta de Maquinolas
               </p>
               <h2 className="mt-1 text-xl font-semibold">
@@ -118,7 +131,7 @@ export default async function MyAccountPage() {
                 {portal.maquinolaAlerts.map((alert) => (
                   <div
                     key={alert.maquinola_id}
-                    className="rounded-lg border border-violet-200 bg-white/70 px-4 py-3"
+                    className="rounded-lg border border-amber-200 bg-white/70 px-4 py-3"
                   >
                     <p className="font-semibold">
                       Maquinola {alert.maquinola_number}
@@ -129,22 +142,13 @@ export default async function MyAccountPage() {
                         ? "cierre faltante"
                         : "cierres faltantes"}
                     </p>
-                    <p className="mt-1 text-xs text-violet-700">
+                    <p className="mt-1 text-xs text-amber-700">
                       Último cierre:{" "}
                       {alert.last_settlement_date
                         ? formatDateKey(alert.last_settlement_date)
                         : "sin cierres registrados"}
                     </p>
-                    <p className="mt-2 text-xs text-violet-700">
-                      Fechas pendientes:{" "}
-                      {alert.missing_dates
-                        .slice(0, 6)
-                        .map((date) => formatDateKey(date))
-                        .join(", ")}
-                      {alert.missing_dates.length > 6
-                        ? ` y ${alert.missing_dates.length - 6} más`
-                        : ""}
-                    </p>
+                    <MissingDates dates={alert.missing_dates} />
                   </div>
                 ))}
               </div>
@@ -155,7 +159,11 @@ export default async function MyAccountPage() {
 
       {accounts.length ? (
         accounts.map((account) => (
-          <SubagentAccount key={account.subagent.id} account={account} />
+          <SubagentAccount
+            pages={pages}
+            key={account.subagent.id}
+            account={account}
+          />
         ))
       ) : (
         <Card>
@@ -176,14 +184,31 @@ export default async function MyAccountPage() {
 
 function SubagentAccount({
   account,
+  pages,
 }: {
+  pages: Record<string, string>;
   account: Awaited<
     ReturnType<typeof getMySubagentAccounts>
   >["accounts"][number];
 }) {
   const balance = Number(account.summary?.balance ?? 0);
-  const recentSettlements = account.settlements.slice(0, 12);
-  const recentMovements = account.movements.slice(0, 20);
+  const page = (key: string) =>
+    pages.group === key ? pageNumber(pages.page) : 1;
+  function slice<T>(records: T[], key: string) {
+    return records.slice((page(key) - 1) * 20, page(key) * 20);
+  }
+  const machine = "machine-" + account.subagent.id,
+    ledger = "ledger-" + account.subagent.id;
+  const pager = (n: number, key: string) => (
+    <Pager
+      total={n}
+      page={page(key)}
+      size={20}
+      base={"/mi-cuenta?group=" + key}
+    />
+  );
+  const recentSettlements = slice(account.settlements, machine);
+  const recentMovements = slice(account.movements, ledger);
 
   return (
     <section className="space-y-5 rounded-xl border bg-background p-4 sm:p-6">
@@ -260,6 +285,7 @@ function SubagentAccount({
                       {unit.status === "active" ? "Activa" : "Inactiva"}
                     </Badge>
                   </div>
+                  {pager(unit.settlements.length, unit.id)}
                   {unit.settlements.length ? (
                     <div className="overflow-x-auto">
                       <table className="w-full min-w-[700px] text-sm">
@@ -274,34 +300,51 @@ function SubagentAccount({
                           </tr>
                         </thead>
                         <tbody>
-                          {unit.settlements.slice(0, 12).map((settlement) => (
-                            <tr key={settlement.id} className="border-t">
-                              <td className="px-4 py-3">
-                                {formatDateKey(settlement.settlement_date)}
-                              </td>
-                              <td className="px-4 py-3 text-right">
-                                {formatMoney(Number(settlement.sales_amount))}
-                              </td>
-                              <td className="px-4 py-3 text-right">
-                                {formatMoney(
-                                  Number(settlement.prizes_paid_amount),
-                                )}
-                              </td>
-                              <td className="px-4 py-3 text-right">
-                                {formatMoney(
-                                  Number(settlement.expected_amount),
-                                )}
-                              </td>
-                              <td className="px-4 py-3 text-right font-medium">
-                                {formatMoney(
-                                  Number(settlement.received_amount),
-                                )}
-                              </td>
-                              <td className="px-4 py-3 text-right">
-                                {formatMoney(Number(settlement.debt_amount))}
-                              </td>
-                            </tr>
-                          ))}
+                          {slice(unit.settlements, unit.id).map(
+                            (settlement) => (
+                              <tr key={settlement.id} className="border-t">
+                                <td data-label="Fecha" className="px-4 py-3">
+                                  {formatDateKey(settlement.settlement_date)}
+                                </td>
+                                <td
+                                  data-label="Venta"
+                                  className="px-4 py-3 text-right"
+                                >
+                                  {formatMoney(Number(settlement.sales_amount))}
+                                </td>
+                                <td
+                                  data-label="Premios"
+                                  className="px-4 py-3 text-right"
+                                >
+                                  {formatMoney(
+                                    Number(settlement.prizes_paid_amount),
+                                  )}
+                                </td>
+                                <td
+                                  data-label="Esperado"
+                                  className="px-4 py-3 text-right"
+                                >
+                                  {formatMoney(
+                                    Number(settlement.expected_amount),
+                                  )}
+                                </td>
+                                <td
+                                  data-label="Recibido"
+                                  className="px-4 py-3 text-right font-medium"
+                                >
+                                  {formatMoney(
+                                    Number(settlement.received_amount),
+                                  )}
+                                </td>
+                                <td
+                                  data-label="Deuda"
+                                  className="px-4 py-3 text-right"
+                                >
+                                  {formatMoney(Number(settlement.debt_amount))}
+                                </td>
+                              </tr>
+                            ),
+                          )}
                         </tbody>
                       </table>
                     </div>
@@ -321,12 +364,13 @@ function SubagentAccount({
         </CardContent>
       </Card>
 
-      <div className="grid gap-5 xl:grid-cols-[1.2fr_0.8fr]">
+      <div className="grid gap-5">
         <Card>
           <CardHeader>
             <CardTitle>Rendiciones recientes</CardTitle>
           </CardHeader>
           <CardContent className="p-0">
+            {pager(account.settlements.length, machine)}
             {recentSettlements.length ? (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[760px] text-sm">
@@ -354,10 +398,10 @@ function SubagentAccount({
                   <tbody>
                     {recentSettlements.map((settlement) => (
                       <tr key={settlement.id} className="border-t">
-                        <td className="px-5 py-4">
+                        <td data-label="Fecha" className="px-5 py-4">
                           {formatDateKey(settlement.settlement_date)}
                         </td>
-                        <td className="px-5 py-4">
+                        <td data-label="Estado" className="px-5 py-4">
                           <Badge
                             variant={
                               settlement.status === "settled"
@@ -371,27 +415,36 @@ function SubagentAccount({
                               settlement.status}
                           </Badge>
                         </td>
-                        <td className="px-5 py-4 text-right">
+                        <td data-label="Venta" className="px-5 py-4 text-right">
                           {settlement.sales_amount === null
                             ? "—"
                             : formatMoney(Number(settlement.sales_amount))}
                         </td>
-                        <td className="px-5 py-4 text-right">
+                        <td
+                          data-label="Premios"
+                          className="px-5 py-4 text-right"
+                        >
                           {settlement.prizes_paid_amount === null
                             ? "—"
                             : formatMoney(
                                 Number(settlement.prizes_paid_amount),
                               )}
                         </td>
-                        <td className="px-5 py-4 text-right">
+                        <td
+                          data-label="Comisión"
+                          className="px-5 py-4 text-right"
+                        >
                           {settlement.commission_amount === null
                             ? "—"
                             : formatMoney(Number(settlement.commission_amount))}
                         </td>
-                        <td className="px-5 py-4 text-right font-medium">
+                        <td
+                          data-label="Recibido"
+                          className="px-5 py-4 text-right font-medium"
+                        >
                           {formatMoney(Number(settlement.received_amount))}
                         </td>
-                        <td className="px-5 py-4 text-right">
+                        <td data-label="Deuda" className="px-5 py-4 text-right">
                           {formatMoney(Number(settlement.debt_amount))}
                         </td>
                       </tr>
@@ -412,6 +465,7 @@ function SubagentAccount({
             <CardTitle>Cuenta corriente</CardTitle>
           </CardHeader>
           <CardContent>
+            {pager(account.movements.length, ledger)}
             {recentMovements.length ? (
               <ol className="space-y-4">
                 {recentMovements.map((movement) => (
@@ -493,3 +547,5 @@ function SummaryCard({
     </Card>
   );
 }
+
+export const metadata = { title: "Mi cuenta" };

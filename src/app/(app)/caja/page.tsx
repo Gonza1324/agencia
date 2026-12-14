@@ -1,3 +1,5 @@
+import { Pager } from "@/components/ui/history";
+import { formatDateKey } from "@/lib/formatters";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, Landmark, Plus, Wallet } from "lucide-react";
 
@@ -16,26 +18,33 @@ const typeLabels: Record<string, string> = {
   transfer: "Transferencia",
 };
 
-export default async function CashPage() {
-  const { movements, summary } = await getCashPageData();
+export default async function CashPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string>>;
+}) {
+  const params = await searchParams;
+  const { movements, summary, page, total, accounts, owner } =
+    await getCashPageData(params);
 
   return (
     <div className="space-y-6">
       <header className="flex flex-col justify-between gap-4 border-b pb-5 md:flex-row md:items-end">
         <div>
-          <p className="text-sm font-medium text-primary">Control financiero</p>
           <h1 className="mt-1 text-2xl font-semibold">Caja</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             Saldos derivados del historial de movimientos activos.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link
-            href="/configuracion/categorias-caja"
-            className={cn(buttonVariants({ variant: "secondary" }))}
-          >
-            Categorías
-          </Link>
+          {owner && (
+            <Link
+              href="/configuracion/categorias-caja"
+              className={cn(buttonVariants({ variant: "secondary" }))}
+            >
+              Categorías
+            </Link>
+          )}
           <Link href="/caja/nuevo" className={cn(buttonVariants())}>
             <Plus className="h-4 w-4" aria-hidden="true" />
             Nuevo movimiento
@@ -72,11 +81,68 @@ export default async function CashPage() {
 
       <section className="rounded-lg border bg-card">
         <div className="border-b px-5 py-4">
-          <h2 className="font-semibold">Movimientos recientes</h2>
+          <h2 className="font-semibold">Movimientos</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Rendiciones y operaciones manuales de todas las cuentas.
           </p>
         </div>
+        <form className="filters p-4">
+          <label>
+            Fecha de caja
+            <input
+              type="date"
+              className="field"
+              name="date"
+              defaultValue={params.date}
+            />
+          </label>
+          <label>
+            Cuenta
+            <select
+              name="account"
+              className="field"
+              defaultValue={params.account}
+            >
+              <option value="">Todas</option>
+              {accounts.map((a) => (
+                <option value={a.id} key={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Tipo
+            <select className="field" name="type" defaultValue={params.type}>
+              <option value="">Todos</option>
+              {Object.entries(typeLabels).map(([key, v]) => (
+                <option key={key} value={key}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Origen
+            <select
+              name="origin"
+              defaultValue={params.origin}
+              className="field"
+            >
+              <option value="">Todos</option>
+              <option value="settlements">Rendiciones vigentes</option>
+              <option value="expenses">Gastos</option>
+              <option value="manual">Manual</option>
+            </select>
+          </label>
+          <button className={buttonVariants()}>Filtrar</button>
+          <Link href="/caja">Limpiar</Link>
+        </form>
+        <Pager
+          page={page}
+          total={total}
+          base={"/caja?" + new URLSearchParams(params)}
+        />
         {movements.length ? (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[900px] text-sm">
@@ -99,11 +165,39 @@ export default async function CashPage() {
                       movement.voided_at && "opacity-50",
                     )}
                   >
-                    <td className="px-5 py-4">
-                      {formatDateTime(movement.created_at)}
+                    <td data-label="Fecha" className="px-5 py-4">
+                      Caja: {formatDateKey(movement.business_day.date)}
+                      <small className="block">
+                        Registro: {formatDateTime(movement.created_at)}
+                      </small>
+                      {movement.settlement && (
+                        <Link
+                          className="underline"
+                          href={
+                            "/rendiciones/" + movement.related_settlement_id
+                          }
+                        >
+                          Cierre{" "}
+                          {formatDateKey(movement.settlement.settlement_date)}
+                        </Link>
+                      )}
+                      {movement.unit && (
+                        <Link
+                          className="underline"
+                          href={
+                            "/maquinolas/cierres/" +
+                            movement.related_maquinola_settlement_id
+                          }
+                        >
+                          Maquinola{" "}
+                          {formatDateKey(movement.unit.settlement_date)}
+                        </Link>
+                      )}
                     </td>
-                    <td className="px-5 py-4">{movement.account.name}</td>
-                    <td className="px-5 py-4">
+                    <td data-label="Cuenta" className="px-5 py-4">
+                      {movement.account.name}
+                    </td>
+                    <td data-label="Tipo" className="px-5 py-4">
                       <Badge
                         variant={
                           movement.voided_at
@@ -118,13 +212,14 @@ export default async function CashPage() {
                           : typeLabels[movement.type]}
                       </Badge>
                     </td>
-                    <td className="px-5 py-4">
+                    <td data-label="Categoría" className="px-5 py-4">
                       {movement.category?.name ?? "—"}
                     </td>
-                    <td className="px-5 py-4">
+                    <td data-label="Descripción" className="px-5 py-4">
                       {movement.description ?? movement.owner_name ?? "—"}
                     </td>
                     <td
+                      data-label="Importe"
                       className={cn(
                         "px-5 py-4 text-right font-semibold",
                         movement.direction === "in"
@@ -149,7 +244,9 @@ export default async function CashPage() {
         ) : (
           <div className="px-6 py-14 text-center">
             <Wallet className="mx-auto h-9 w-9 text-muted-foreground" />
-            <h2 className="mt-3 font-semibold">Todavía no hay movimientos</h2>
+            <h2 className="mt-3 font-semibold">
+              No hay movimientos para este filtro
+            </h2>
             <p className="mt-1 text-sm text-muted-foreground">
               Las rendiciones y operaciones manuales aparecerán acá.
             </p>
@@ -159,3 +256,5 @@ export default async function CashPage() {
     </div>
   );
 }
+
+export const metadata = { title: "Caja" };

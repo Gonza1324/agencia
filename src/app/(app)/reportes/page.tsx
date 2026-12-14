@@ -47,9 +47,6 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
     <div className="space-y-6">
       <header className="flex flex-col gap-4 border-b pb-5 xl:flex-row xl:items-end xl:justify-between">
         <div>
-          <p className="text-sm font-medium text-primary">
-            Reportes operativos
-          </p>
           <h1 className="mt-1 text-3xl font-semibold tracking-tight">
             Reporte {viewLabels[report.view].toLowerCase()}
           </h1>
@@ -104,6 +101,16 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
         </div>
       </header>
 
+      {report.canLink && report.daily && (
+        <div className="flex flex-wrap gap-4 text-primary underline">
+          <Link href={"/cierre-diario?date=" + report.anchorDate}>
+            Ver arqueo
+          </Link>
+          <Link href={"/caja?date=" + report.anchorDate}>
+            Ver movimientos del día
+          </Link>
+        </div>
+      )}
       {report.view === "daily" && report.daily ? (
         <DailyReport closure={report.dailyClosure} data={report.daily} />
       ) : report.period ? (
@@ -138,6 +145,47 @@ function DailyReport({
 
   return (
     <>
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-4">
+          <div>
+            <CardTitle>Diferencias de Caja</CardTitle>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Resultado del cierre diario seleccionado.
+            </p>
+          </div>
+          <Badge
+            variant={
+              !closure
+                ? "muted"
+                : closure.status === "reopened"
+                  ? "warning"
+                  : hasDifference
+                    ? "danger"
+                    : "success"
+            }
+          >
+            {!closure
+              ? "Sin cierre"
+              : closure.status === "reopened"
+                ? "Reabierto"
+                : hasDifference
+                  ? "Con diferencias"
+                  : "Sin diferencias"}
+          </Badge>
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2">
+          <DifferenceCard
+            label="Diferencia de efectivo"
+            value={Number(data.cash_difference)}
+            inactive={!closure}
+          />
+          <DifferenceCard
+            label="Diferencia de banco"
+            value={Number(data.bank_difference)}
+            inactive={!closure}
+          />
+        </CardContent>
+      </Card>
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <MetricCard
           icon={CircleDollarSign}
@@ -200,48 +248,6 @@ function DailyReport({
           helper="Saldo conocido mayor a cero"
         />
       </section>
-
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-4">
-          <div>
-            <CardTitle>Diferencias de Caja</CardTitle>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Resultado del cierre diario seleccionado.
-            </p>
-          </div>
-          <Badge
-            variant={
-              !closure
-                ? "muted"
-                : closure.status === "reopened"
-                  ? "warning"
-                  : hasDifference
-                    ? "danger"
-                    : "success"
-            }
-          >
-            {!closure
-              ? "Sin cierre"
-              : closure.status === "reopened"
-                ? "Reabierto"
-                : hasDifference
-                  ? "Con diferencias"
-                  : "Sin diferencias"}
-          </Badge>
-        </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
-          <DifferenceCard
-            label="Diferencia de efectivo"
-            value={Number(data.cash_difference)}
-            inactive={!closure}
-          />
-          <DifferenceCard
-            label="Diferencia de banco"
-            value={Number(data.bank_difference)}
-            inactive={!closure}
-          />
-        </CardContent>
-      </Card>
     </>
   );
 }
@@ -320,9 +326,22 @@ function PeriodReport({
       <DailyEvolution rows={report.series} />
 
       <div className="grid gap-6 xl:grid-cols-[1.4fr_0.6fr]">
-        <SubagentRanking rows={ranking} />
+        {report.canLink && (
+          <Link
+            className="text-primary underline"
+            href={
+              "/rendiciones?view=faltantes&from=" +
+              report.range.from +
+              "&to=" +
+              report.range.to
+            }
+          >
+            Ver todos los faltantes del período
+          </Link>
+        )}
+        <SubagentRanking canLink={report.canLink} rows={ranking} />
         <div className="space-y-6">
-          <LateRanking rows={lateRanking} />
+          <LateRanking canLink={report.canLink} rows={lateRanking} />
           <OwnerWithdrawals rows={report.withdrawals} />
         </div>
       </div>
@@ -371,7 +390,7 @@ function DailyEvolution({
             <tbody>
               {rows.map((row) => (
                 <tr key={row.report_date} className="border-b last:border-0">
-                  <td className="py-3">
+                  <td data-label="Fecha" className="py-3">
                     {formatDateKey(row.report_date)}
                     {!row.is_working_day ? (
                       <span className="ml-2 text-xs text-muted-foreground">
@@ -379,7 +398,7 @@ function DailyEvolution({
                       </span>
                     ) : null}
                   </td>
-                  <td className="w-44 py-3">
+                  <td data-label="Movimiento" className="w-44 py-3">
                     <div className="space-y-1">
                       <div
                         className="h-1.5 rounded bg-emerald-500"
@@ -395,16 +414,28 @@ function DailyEvolution({
                       />
                     </div>
                   </td>
-                  <td className="py-3 text-right text-emerald-700">
+                  <td
+                    data-label="Ingresos"
+                    className="py-3 text-right text-emerald-700"
+                  >
                     {formatMoney(Number(row.income))}
                   </td>
-                  <td className="py-3 text-right text-destructive">
+                  <td
+                    data-label="Egresos"
+                    className="py-3 text-right text-destructive"
+                  >
                     {formatMoney(Number(row.expense))}
                   </td>
-                  <td className="py-3 text-right font-medium">
+                  <td
+                    data-label="Ganancia"
+                    className="py-3 text-right font-medium"
+                  >
                     {formatMoney(Number(row.operating_profit))}
                   </td>
-                  <td className="py-3 text-right font-semibold">
+                  <td
+                    data-label="Caja total"
+                    className="py-3 text-right font-semibold"
+                  >
                     {formatMoney(Number(row.closing_total_balance))}
                   </td>
                 </tr>
@@ -419,7 +450,9 @@ function DailyEvolution({
 
 function SubagentRanking({
   rows,
+  canLink,
 }: {
+  canLink: boolean;
   rows: Array<{
     machine_code: string;
     missing_days: number;
@@ -458,24 +491,39 @@ function SubagentRanking({
               <tbody>
                 {rows.map((row, index) => (
                   <tr key={row.subagent_id} className="border-b last:border-0">
-                    <td className="py-3 font-medium">{index + 1}</td>
-                    <td className="py-3">
-                      <Link
-                        href={`/subagentes/${row.subagent_id}`}
-                        className="font-medium text-primary hover:underline"
-                      >
-                        {row.subagent_name}
-                      </Link>
+                    <td data-label="#" className="py-3 font-medium">
+                      {index + 1}
                     </td>
-                    <td className="py-3 font-mono">{row.machine_code}</td>
-                    <td className="py-3 text-right font-semibold">
+                    <td data-label="Subagente" className="py-3">
+                      {canLink ? (
+                        <Link
+                          href={`/subagentes/${row.subagent_id}`}
+                          className="font-medium text-primary hover:underline"
+                        >
+                          {row.subagent_name}
+                        </Link>
+                      ) : (
+                        row.subagent_name
+                      )}
+                    </td>
+                    <td data-label="Máquina" className="py-3 font-mono">
+                      {row.machine_code}
+                    </td>
+                    <td
+                      data-label="Ingresado"
+                      className="py-3 text-right font-semibold"
+                    >
                       {formatMoney(Number(row.received_amount))}
                     </td>
-                    <td className="py-3 text-right">{row.settlements_count}</td>
-                    <td className="py-3 text-right">
+                    <td data-label="Rendiciones" className="py-3 text-right">
+                      {row.settlements_count}
+                    </td>
+                    <td data-label="Deuda" className="py-3 text-right">
                       {formatMoney(Number(row.outstanding_balance))}
                     </td>
-                    <td className="py-3 text-right">{row.missing_days}</td>
+                    <td data-label="Atrasos" className="py-3 text-right">
+                      {row.missing_days}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -491,7 +539,9 @@ function SubagentRanking({
 
 function LateRanking({
   rows,
+  canLink,
 }: {
+  canLink: boolean;
   rows: Array<{
     missing_days: number;
     subagent_id: string;
@@ -511,12 +561,16 @@ function LateRanking({
                 key={row.subagent_id}
                 className="flex items-center justify-between gap-3"
               >
-                <Link
-                  href={`/subagentes/${row.subagent_id}`}
-                  className="text-sm font-medium text-primary hover:underline"
-                >
-                  {row.subagent_name}
-                </Link>
+                {canLink ? (
+                  <Link
+                    href={`/subagentes/${row.subagent_id}`}
+                    className="text-sm font-medium text-primary hover:underline"
+                  >
+                    {row.subagent_name}
+                  </Link>
+                ) : (
+                  row.subagent_name
+                )}
                 <Badge variant="warning">
                   {row.missing_days}{" "}
                   {Number(row.missing_days) === 1 ? "día" : "días"}
@@ -602,3 +656,5 @@ function EmptyReport({ message }: { message: string }) {
     <p className="py-6 text-center text-sm text-muted-foreground">{message}</p>
   );
 }
+
+export const metadata = { title: "Reportes" };

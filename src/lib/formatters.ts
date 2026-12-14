@@ -3,7 +3,8 @@ import { ARGENTINA_TIME_ZONE } from "@/config/business";
 export const moneyFormatter = new Intl.NumberFormat("es-AR", {
   style: "currency",
   currency: "ARS",
-  maximumFractionDigits: 0,
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
 });
 
 export const dateFormatter = new Intl.DateTimeFormat("es-AR", {

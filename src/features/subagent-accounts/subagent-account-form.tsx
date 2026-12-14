@@ -1,5 +1,6 @@
 "use client";
 
+import { formatMoney } from "@/lib/formatters";
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { LoaderCircle } from "lucide-react";
@@ -32,11 +33,15 @@ export function SubagentAccountForm({
   today: string;
 }) {
   const [type, setType] = useState<
+    | ""
     | "compensation"
     | "debt_payment"
     | "negative_adjustment"
     | "positive_adjustment"
-  >("debt_payment");
+  >(balance > 0 ? "debt_payment" : "");
+  const [amount, setAmount] = useState("");
+  const next =
+    balance + (type === "positive_adjustment" ? 1 : -1) * Number(amount);
   const [state, formAction] = useActionState<
     SubagentAccountFormState,
     FormData
@@ -45,6 +50,19 @@ export function SubagentAccountForm({
 
   return (
     <form action={formAction} className="space-y-5">
+      {balance <= 0 && (
+        <p>
+          No hay deuda para cobrar. Solo se puede registrar un ajuste que
+          aumente el saldo deudor.
+        </p>
+      )}
+      {type && amount && (
+        <p>
+          Saldo previsto: {formatMoney(Math.abs(balance))}{" "}
+          {balance < 0 ? "a favor" : "de deuda"} → {formatMoney(Math.abs(next))}{" "}
+          {next < 0 ? "a favor" : next > 0 ? "de deuda" : "· al día"}
+        </p>
+      )}
       <input type="hidden" name="subagentId" value={subagentId} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Fecha operativa" error={state.fieldErrors?.businessDate}>
@@ -61,15 +79,26 @@ export function SubagentAccountForm({
           <select
             className={fieldClassName}
             name="type"
+            required
             value={type}
             onChange={(event) => setType(event.target.value as typeof type)}
           >
-            <option value="debt_payment">Pago de deuda</option>
-            <option value="negative_adjustment">Ajuste que reduce deuda</option>
+            {balance <= 0 ? (
+              <option disabled value="">
+                Elegí una operación
+              </option>
+            ) : (
+              <option value="debt_payment">Pago de deuda</option>
+            )}
+            <option disabled={balance <= 0} value="negative_adjustment">
+              Ajuste que reduce deuda
+            </option>
             <option value="positive_adjustment">
               Ajuste que aumenta deuda
             </option>
-            <option value="compensation">Compensación</option>
+            <option disabled={balance <= 0} value="compensation">
+              Compensación
+            </option>
           </select>
         </Field>
         <Field label="Monto" error={state.fieldErrors?.amount}>
@@ -77,8 +106,14 @@ export function SubagentAccountForm({
             className={fieldClassName}
             type="number"
             name="amount"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
             min="0.01"
-            max={type === "positive_adjustment" ? undefined : balance}
+            max={
+              balance <= 0 || type === "positive_adjustment"
+                ? undefined
+                : balance
+            }
             step="0.01"
             required
           />

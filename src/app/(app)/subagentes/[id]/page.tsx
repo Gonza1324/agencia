@@ -1,3 +1,5 @@
+import { getTracking } from "@/features/subagents/queries";
+import { MissingDates } from "@/components/ui/history";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -36,16 +38,18 @@ export default async function SubagentDetailPage({
 }: SubagentDetailPageProps) {
   const { id } = await params;
   const notices = await searchParams;
-  const [subagent, auditLog, accountSummary] = await Promise.all([
+  const [subagent, auditLog, accountSummary, tracking] = await Promise.all([
     getSubagentById(id),
     getSubagentAuditLog(id),
     getSubagentAccountSummary(id),
+    getTracking(),
   ]);
 
   if (!subagent) {
     notFound();
   }
 
+  const info = tracking.get(id);
   const successMessage = notices.created
     ? "El subagente se creó correctamente."
     : notices.updated
@@ -116,27 +120,7 @@ export default async function SubagentDetailPage({
         </div>
       ) : null}
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Código de máquina
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xl font-semibold">
-            {subagent.machine_code}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Comisión
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xl font-semibold">
-            {subagent.commission_percentage}%
-          </CardContent>
-        </Card>
+      <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
@@ -168,6 +152,39 @@ export default async function SubagentDetailPage({
         </Card>
       </div>
 
+      {info && (
+        <section className="panel">
+          <h2>{info.count} cierres faltantes · 45 días</h2>
+          <div className="ledger">
+            <Link
+              className="underline"
+              href={
+                "/rendiciones?q=" + encodeURIComponent(subagent.machine_code)
+              }
+            >
+              Historial de máquina
+            </Link>
+            <MissingDates
+              dates={info.dates}
+              href={"/rendiciones/nueva?subagent=" + id}
+            />
+          </div>
+          {info.machines.map((u) => (
+            <div key={u.maquinola_id} className="ledger">
+              <Link
+                className="underline"
+                href={"/maquinolas/" + u.maquinola_id}
+              >
+                Maquinola {u.maquinola_number}
+              </Link>
+              <MissingDates
+                dates={u.missing_dates}
+                href={"/maquinolas/cierres/nuevo?maquinola=" + u.maquinola_id}
+              />
+            </div>
+          ))}
+        </section>
+      )}
       <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
         <Card>
           <CardHeader>
@@ -175,16 +192,6 @@ export default async function SubagentDetailPage({
           </CardHeader>
           <CardContent>
             <dl className="grid gap-5 sm:grid-cols-2">
-              <div>
-                <dt className="text-sm text-muted-foreground">Nombre</dt>
-                <dd className="mt-1 font-medium">{subagent.name}</dd>
-              </div>
-              <div>
-                <dt className="text-sm text-muted-foreground">
-                  Código de máquina
-                </dt>
-                <dd className="mt-1 font-medium">{subagent.machine_code}</dd>
-              </div>
               <div>
                 <dt className="text-sm text-muted-foreground">
                   Comisión sobre ventas
@@ -246,3 +253,5 @@ export default async function SubagentDetailPage({
     </div>
   );
 }
+
+export const metadata = { title: "Ficha de subagente" };

@@ -1,3 +1,7 @@
+import { getArgentinaDateKey } from "@/lib/operational-days";
+import { getOverdueLookbackStart } from "@/features/dashboard/overdue-alerts";
+import { getUnitGaps } from "@/features/maquinolas/queries";
+import { getSettlementGapSummary } from "@/features/settlements/queries";
 import { cache } from "react";
 import { requireOperator } from "@/features/auth/guards";
 import { subagentIdSchema } from "@/features/subagents/validations";
@@ -62,4 +66,33 @@ export const getSubagentAuditLog = cache(async (id: string) => {
   }
 
   return data;
+});
+
+export const getTracking = cache(async () => {
+  const { supabase } = await requireOperator();
+  const today = getArgentinaDateKey(),
+    from = getOverdueLookbackStart(today, 45);
+  const [gaps, units, balances] = await Promise.all([
+    getSettlementGapSummary(from, today),
+    getUnitGaps(from, today),
+    supabase.rpc("get_subagent_dashboard", { p_date: today }),
+  ]);
+  if (!balances.data) throw new Error("Saldos no disponibles");
+  const result = new Map(
+    balances.data.map((r) => {
+      const dates =
+        gaps.find((g) => g.subagent_id === r.subagent_id)?.missing_dates ?? [];
+      const machines = units.filter((u) => u.subagent_id === r.subagent_id);
+      return [
+        r.subagent_id,
+        {
+          dates,
+          machines,
+          balance: r.known_balance,
+          count: dates.length + machines.reduce((n, u) => n + u.delay_days, 0),
+        },
+      ] as const;
+    }),
+  );
+  return result;
 });

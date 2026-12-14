@@ -1,3 +1,4 @@
+import { allPages } from "@/lib/pages";
 import { cache } from "react";
 
 import { requireOperator } from "@/features/auth/guards";
@@ -40,14 +41,17 @@ export const getSubagentAccountPageData = cache(async (subagentId: string) => {
       supabase.rpc("get_subagent_account_summary", {
         p_subagent_id: parsedId.data,
       }),
-      supabase
-        .from("subagent_account_movements")
-        .select(
-          "*, business_day:business_days(date), settlement:daily_settlements(id, settlement_date, status), maquinola_settlement:maquinola_settlements(id, settlement_date, status, maquinola:maquinolas(number))",
-        )
-        .eq("subagent_id", parsedId.data)
-        .order("created_at", { ascending: false })
-        .limit(200),
+      allPages((a, b) =>
+        supabase
+          .from("subagent_account_movements")
+          .select(
+            "*, business_day:business_days(date), settlement:daily_settlements(id, settlement_date, status), maquinola_settlement:maquinola_settlements(id, settlement_date, status, maquinola:maquinolas(number))",
+          )
+          .eq("subagent_id", parsedId.data)
+          .order("created_at", { ascending: false })
+          .order("id")
+          .range(a, b),
+      ),
       supabase
         .from("cash_accounts")
         .select("id, name, type")
@@ -65,14 +69,14 @@ export const getSubagentAccountPageData = cache(async (subagentId: string) => {
     return null;
   }
 
-  if (summaryResult.error || movementsResult.error || accountsResult.error) {
+  if (summaryResult.error || accountsResult.error) {
     throw new Error("No se pudo cargar la cuenta corriente del Subagente.");
   }
 
   return {
     subagent: subagentResult.data,
     summary: summaryResult.data[0],
-    movements: movementsResult.data,
+    movements: movementsResult,
     accounts: accountsResult.data,
   };
 });

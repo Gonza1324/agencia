@@ -1,5 +1,7 @@
 "use client";
 
+import { useRef } from "react";
+import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -83,42 +85,86 @@ export function MobileNavigation({
     (item.roles as readonly UserRole[]).includes(userRole),
   );
 
+  const menu = useRef<HTMLDialogElement>(null);
+  const primary = visibleItems
+    .filter((i) =>
+      [
+        "/dashboard",
+        "/rendiciones",
+        "/maquinolas",
+        "/caja",
+        "/reportes",
+      ].includes(i.href),
+    )
+    .slice(0, 4);
+  const rest = visibleItems.filter((i) => !primary.includes(i));
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/98 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
       aria-label="Navegación móvil"
+      className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
-      <div className="flex overflow-x-auto px-2">
-        {visibleItems.map((item) => {
-          const Icon = iconMap[item.icon];
-          const active = isActivePath(pathname, item.href);
-
+      {primary.map((i) => {
+        const Icon = iconMap[i.icon];
+        return (
+          <Link
+            key={i.href}
+            href={i.href}
+            prefetch={false}
+            aria-current={isActivePath(pathname, i.href) ? "page" : undefined}
+            className="mobile-item"
+          >
+            <Icon size={20} aria-hidden />
+            {i.href === "/rendiciones" ? "Rendir" : i.label}
+          </Link>
+        );
+      })}
+      <button
+        aria-haspopup="dialog"
+        className="mobile-item"
+        aria-current={
+          rest.some((i) => isActivePath(pathname, i.href)) ? "page" : undefined
+        }
+        onClick={() => menu.current?.showModal()}
+      >
+        <Menu size={20} aria-hidden />
+        Más
+      </button>
+      <dialog
+        ref={menu}
+        aria-label="Más opciones"
+        className="mx-auto mb-0 mt-auto w-full rounded-t-2xl p-5 backdrop:bg-slate-950/50"
+      >
+        <div className="flex items-center justify-between">
+          <h2>Más opciones</h2>
+          <button
+            aria-label="Cerrar menú"
+            className="p-3"
+            onClick={() => menu.current?.close()}
+          >
+            <X />
+          </button>
+        </div>
+        {rest.map((i) => {
+          const Icon = iconMap[i.icon];
           return (
             <Link
-              key={item.href}
-              href={item.href}
-              prefetch={false}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "flex min-w-[76px] flex-1 flex-col items-center gap-1 px-2 py-2 text-[11px] font-medium",
-                active ? "text-primary" : "text-muted-foreground",
-              )}
+              key={i.href}
+              className="flex items-center gap-3 border-b py-4"
+              onClick={() => menu.current?.close()}
+              href={i.href}
             >
-              <Icon className="h-5 w-5" aria-hidden="true" />
-              <span className="whitespace-nowrap">{item.label}</span>
+              <Icon size={20} />
+              {i.label}
             </Link>
           );
         })}
-        <form action={logoutAction} className="flex min-w-[76px] flex-1">
-          <button
-            type="submit"
-            className="flex w-full flex-col items-center gap-1 px-2 py-2 text-[11px] font-medium text-muted-foreground"
-          >
-            <LogOut className="h-5 w-5" aria-hidden="true" />
-            <span>Salir</span>
+        <form action={logoutAction}>
+          <button className="flex gap-3 py-4">
+            <LogOut />
+            Salir
           </button>
         </form>
-      </div>
+      </dialog>
     </nav>
   );
 }

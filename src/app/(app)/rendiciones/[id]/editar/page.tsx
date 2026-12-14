@@ -66,6 +66,10 @@ export default async function EditSettlementPage({
           bankAmount,
           salesAmount: settlement.sales_amount,
           commissionAmount: settlement.commission_amount,
+          commissionPercentage: settlement.commission_percentage,
+          owner:
+            settlement.subagent.machine_code + " · " + settlement.subagent.name,
+          prizeCredit: settlement.credit_balance_amount,
           prizesPaidAmount: settlement.prizes_paid_amount,
           expectedAmount: settlement.expected_amount,
           notes: settlement.notes ?? "",
@@ -74,3 +78,5 @@ export default async function EditSettlementPage({
     </div>
   );
 }
+
+export const metadata = { title: "Corregir rendición" };

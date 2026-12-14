@@ -29,10 +29,9 @@ export default async function DailyClosurePage({
     <div className="space-y-6">
       <header className="flex flex-col gap-4 border-b pb-5 md:flex-row md:items-end md:justify-between">
         <div>
-          <p className="text-sm font-medium text-primary">Arqueo de caja</p>
           <div className="mt-1 flex flex-wrap items-center gap-3">
             <h1 className="text-3xl font-semibold tracking-tight">
-              {formatDateKey(data.businessDate)}
+              Arqueo de caja · {formatDateKey(data.businessDate)}
             </h1>
             <Badge
               variant={isSunday ? "muted" : isClosed ? "success" : "warning"}
@@ -67,7 +66,7 @@ export default async function DailyClosurePage({
             />
           </label>
           <button
-            className="h-10 rounded-md border bg-card px-4 text-sm font-medium hover:bg-muted"
+            className="h-10 shrink-0 whitespace-nowrap rounded-md border bg-card px-4 text-sm font-medium hover:bg-muted"
             type="submit"
           >
             Ver día
@@ -85,36 +84,6 @@ export default async function DailyClosurePage({
             : "La caja se reabrió y vuelve a aceptar movimientos."}
         </p>
       ) : null}
-
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <SummaryCard
-          label="Efectivo esperado"
-          value={formatMoney(Number(summary.expected_cash_amount))}
-        />
-        <SummaryCard
-          label="Banco esperado"
-          value={formatMoney(Number(summary.expected_bank_amount))}
-        />
-        <SummaryCard
-          label="Ingresos del día"
-          value={formatMoney(Number(summary.total_income))}
-        />
-        <SummaryCard
-          label="Total disponible"
-          value={formatMoney(Number(summary.total_available))}
-        />
-      </section>
-
-      <section className="grid gap-4 sm:grid-cols-2">
-        <SummaryCard
-          label="Egresos del día"
-          value={formatMoney(Number(summary.total_expense))}
-        />
-        <SummaryCard
-          label="Retiros del día"
-          value={formatMoney(Number(summary.total_withdrawals))}
-        />
-      </section>
 
       {isSunday ? (
         <Card>
@@ -190,6 +159,7 @@ export default async function DailyClosurePage({
             </CardHeader>
             <CardContent>
               <DailyClosureForm
+                key={data.businessDate}
                 businessDate={data.businessDate}
                 expectedBank={Number(summary.expected_bank_amount)}
                 expectedCash={Number(summary.expected_cash_amount)}
@@ -234,6 +204,35 @@ export default async function DailyClosurePage({
           </Card>
         </div>
       )}
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <SummaryCard
+          label="Efectivo esperado"
+          value={formatMoney(Number(summary.expected_cash_amount))}
+        />
+        <SummaryCard
+          label="Banco esperado"
+          value={formatMoney(Number(summary.expected_bank_amount))}
+        />
+        <SummaryCard
+          label="Ingresos del día"
+          value={formatMoney(Number(summary.total_income))}
+        />
+        <SummaryCard
+          label="Total disponible"
+          value={formatMoney(Number(summary.total_available))}
+        />
+      </section>
+
+      <section className="grid gap-4 sm:grid-cols-2">
+        <SummaryCard
+          label="Egresos del día"
+          value={formatMoney(Number(summary.total_expense))}
+        />
+        <SummaryCard
+          label="Retiros del día"
+          value={formatMoney(Number(summary.total_withdrawals))}
+        />
+      </section>
     </div>
   );
 }
@@ -277,3 +276,5 @@ function ClosureAmount({
     </div>
   );
 }
+
+export const metadata = { title: "Arqueo de caja" };

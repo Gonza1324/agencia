@@ -118,96 +118,123 @@ export function UserManagementCard({
         </div>
       </div>
 
-      <form
-        action={updateAction}
-        className="grid gap-3 md:grid-cols-[minmax(180px,1fr)_180px_150px_auto]"
-        onSubmit={(event) => {
-          const form = event.currentTarget;
-          const nextStatus = new FormData(form).get("status");
+      <p className="text-sm">
+        {
+          {
+            owner_admin: "Propietario",
+            cash_operator: "Operador",
+            viewer: "Visor",
+            subagent: "Subagente",
+          }[user.role]
+        }{" "}
+        {user.role === "subagent" &&
+          "· " +
+            (subagents
+              .filter((a) => assignedSubagentIds.includes(a.id))
+              .map((a) => a.machine_code + " " + a.name)
+              .join(", ") || "Sin equipos asignados")}
+      </p>
+      <details>
+        <summary>Datos y permisos</summary>
+        <form
+          action={updateAction}
+          className="grid gap-3 md:grid-cols-[minmax(180px,1fr)_180px_150px_auto]"
+          onSubmit={(event) => {
+            const form = event.currentTarget;
+            const nextStatus = new FormData(form).get("status");
 
-          if (
-            nextStatus === "inactive" &&
-            !window.confirm(
-              `¿Confirmás inactivar el acceso de ${user.fullName}?`,
-            )
-          ) {
-            event.preventDefault();
-          }
-        }}
-      >
-        <input type="hidden" name="id" value={user.id} />
-        <label>
-          <span className="text-xs font-medium text-muted-foreground">
-            Nombre
-          </span>
-          <input
-            className="mt-1 h-9 w-full rounded-md border bg-background px-3 text-sm"
-            name="fullName"
-            defaultValue={user.fullName}
-            required
-          />
-        </label>
-        <label>
-          <span className="text-xs font-medium text-muted-foreground">Rol</span>
-          <select
-            className="mt-1 h-9 w-full rounded-md border bg-background px-3 text-sm"
-            name="role"
-            defaultValue={user.role}
-            disabled={isCurrentUser}
-          >
-            <option value="owner_admin">Propietario</option>
-            <option value="cash_operator">Operador</option>
-            <option value="subagent">Subagente</option>
-            <option value="viewer">Visor</option>
-          </select>
-          {isCurrentUser ? (
-            <input type="hidden" name="role" value={user.role} />
-          ) : null}
-        </label>
-        <label>
-          <span className="text-xs font-medium text-muted-foreground">
-            Estado
-          </span>
-          <select
-            className="mt-1 h-9 w-full rounded-md border bg-background px-3 text-sm"
-            name="status"
-            defaultValue={user.status}
-            disabled={isCurrentUser}
-          >
-            <option value="active">Activo</option>
-            <option value="inactive">Inactivo</option>
-          </select>
-          {isCurrentUser ? (
-            <input type="hidden" name="status" value={user.status} />
-          ) : null}
-        </label>
-        <div className="flex items-end">
-          <SaveButton />
-        </div>
-      </form>
-      <FormMessage state={updateState} />
+            if (
+              nextStatus === "inactive" &&
+              !window.confirm(
+                `¿Confirmás inactivar el acceso de ${user.fullName}?`,
+              )
+            ) {
+              event.preventDefault();
+            }
+          }}
+        >
+          <input type="hidden" name="id" value={user.id} />
+          <label>
+            <span className="text-xs font-medium text-muted-foreground">
+              Nombre
+            </span>
+            <input
+              className="mt-1 h-9 w-full rounded-md border bg-background px-3 text-sm"
+              name="fullName"
+              defaultValue={user.fullName}
+              required
+            />
+          </label>
+          <label>
+            <span className="text-xs font-medium text-muted-foreground">
+              Rol
+            </span>
+            <select
+              className="mt-1 h-9 w-full rounded-md border bg-background px-3 text-sm"
+              name="role"
+              defaultValue={user.role}
+              disabled={isCurrentUser}
+            >
+              <option value="owner_admin">Propietario</option>
+              <option value="cash_operator">Operador</option>
+              <option value="subagent">Subagente</option>
+              <option value="viewer">Visor</option>
+            </select>
+            {isCurrentUser ? (
+              <input type="hidden" name="role" value={user.role} />
+            ) : null}
+          </label>
+          <label>
+            <span className="text-xs font-medium text-muted-foreground">
+              Estado
+            </span>
+            <select
+              className="mt-1 h-9 w-full rounded-md border bg-background px-3 text-sm"
+              name="status"
+              defaultValue={user.status}
+              disabled={isCurrentUser}
+            >
+              <option value="active">Activo</option>
+              <option value="inactive">Inactivo</option>
+            </select>
+            {isCurrentUser ? (
+              <input type="hidden" name="status" value={user.status} />
+            ) : null}
+          </label>
+          <div className="flex items-end">
+            <SaveButton />
+          </div>
+        </form>
+        <FormMessage state={updateState} />
+      </details>
 
       {user.role === "subagent" ? (
-        <SubagentAssignmentsForm
-          assignedSubagentIds={assignedSubagentIds}
-          subagents={subagents}
-          userId={user.id}
-        />
+        <details>
+          <summary>Asignar máquinas · {user.fullName}</summary>
+          <SubagentAssignmentsForm
+            assignedSubagentIds={assignedSubagentIds}
+            subagents={subagents}
+            userId={user.id}
+          />
+        </details>
       ) : null}
 
       {user.role === "owner_admin" || user.role === "subagent" ? (
-        <UserAlertPreferencesForm
-          enabled={alertPreferences.overdue_alerts_enabled}
-          lookbackDays={alertPreferences.overdue_lookback_days}
-          minimumDays={alertPreferences.overdue_min_days}
-          role={user.role}
-          userId={user.id}
-        />
+        <details>
+          <summary>Configurar alertas · {user.fullName}</summary>
+          <UserAlertPreferencesForm
+            enabled={alertPreferences.overdue_alerts_enabled}
+            lookbackDays={alertPreferences.overdue_lookback_days}
+            minimumDays={alertPreferences.overdue_min_days}
+            role={user.role}
+            userId={user.id}
+          />
+        </details>
       ) : null}
 
       <details className="mt-4 border-t pt-4">
         <summary className="cursor-pointer text-sm font-medium">
-          Restablecer contraseña
+          Restablecer contraseña · {user.fullName}
         </summary>
         <form
           action={passwordAction}

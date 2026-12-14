@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { LoaderCircle, LogIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,7 @@ type LoginFormProps = {
 export function LoginForm({
   initialState = initialLoginState,
 }: LoginFormProps) {
+  const [show, toggle] = useState(false);
   const [state, formAction] = useActionState(loginAction, initialState);
 
   return (
@@ -49,7 +50,7 @@ export function LoginForm({
         <input
           className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
           name="password"
-          type="password"
+          type={show ? "text" : "password"}
           autoComplete="current-password"
           required
         />
@@ -62,7 +63,19 @@ export function LoginForm({
           {state.message}
         </p>
       ) : null}
+      <button
+        type="button"
+        className="min-h-11 text-sm font-medium text-primary"
+        aria-pressed={show}
+        onClick={() => toggle(!show)}
+      >
+        {show ? "Ocultar" : "Mostrar"} contraseña
+      </button>
       <SubmitButton />
+      <details className="text-sm">
+        <summary>Olvidé mi contraseña</summary>Pedile al administrador de tu
+        agencia que genere una contraseña temporal desde Usuarios y roles.
+      </details>
     </form>
   );
 }

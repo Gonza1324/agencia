@@ -1,5 +1,6 @@
 "use client";
 
+import { formatMoney } from "@/lib/formatters";
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
@@ -39,6 +40,11 @@ export function CashMovementForm({
     createCashMovementAction,
     initialCashFormState,
   );
+  const [account, setAccount] = useState("");
+  const [amount, setAmount] = useState("");
+  const target = accounts
+    .filter((a) => a.id !== account)
+    .sort((a, b) => a.id.localeCompare(b.id))[0];
   const availableCategories =
     type === "transfer"
       ? []
@@ -84,7 +90,8 @@ export function CashMovementForm({
           <select
             className={fieldClassName}
             name="accountId"
-            defaultValue=""
+            value={account}
+            onChange={(e) => setAccount(e.target.value)}
             required
           >
             <option value="" disabled>
@@ -97,44 +104,41 @@ export function CashMovementForm({
             ))}
           </select>
         </Field>
-        <Field label="Dirección" error={state.fieldErrors?.direction}>
-          <select
-            className={fieldClassName}
-            name="direction"
-            value={fixedDirection}
-            defaultValue={fixedDirection ? undefined : "in"}
-            disabled={Boolean(fixedDirection)}
-          >
-            <option value="in">Entrada</option>
-            <option value="out">Salida</option>
-          </select>
-          {fixedDirection ? (
-            <input type="hidden" name="direction" value={fixedDirection} />
-          ) : null}
-        </Field>
-        <Field label="Categoría" error={state.fieldErrors?.categoryId}>
-          <select
-            className={fieldClassName}
-            name="categoryId"
-            defaultValue=""
-            disabled={type === "transfer"}
-            required={type !== "transfer"}
-          >
-            <option value="">
-              {type === "transfer" ? "No corresponde" : "Seleccionar categoría"}
-            </option>
-            {availableCategories.map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
-          </select>
-        </Field>
+        {fixedDirection ? (
+          <input type="hidden" name="direction" value={fixedDirection} />
+        ) : (
+          <Field label="Dirección" error={state.fieldErrors?.direction}>
+            <select className={fieldClassName} name="direction">
+              <option value="in">Entrada</option>
+              <option value="out">Salida</option>
+            </select>
+          </Field>
+        )}
+        {type !== "transfer" && (
+          <Field label="Categoría" error={state.fieldErrors?.categoryId}>
+            <select
+              className={fieldClassName}
+              key={type}
+              name="categoryId"
+              required
+              defaultValue=""
+            >
+              <option value="">Seleccionar categoría</option>
+              {availableCategories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}{" "}
         <Field label="Monto" error={state.fieldErrors?.amount}>
           <input
             className={fieldClassName}
             type="number"
             name="amount"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
             min="0.01"
             step="0.01"
             required
@@ -185,8 +189,15 @@ export function CashMovementForm({
 
       {type === "transfer" ? (
         <p className="rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-800">
-          El destino será automáticamente la otra cuenta activa. Se crearán
-          ambos asientos en una única transacción.
+          {!account
+            ? "Seleccioná la cuenta de origen."
+            : target
+              ? accounts.find((a) => a.id === account)?.name +
+                " → " +
+                target.name +
+                " · " +
+                formatMoney(+amount)
+              : "No hay otra cuenta activa. Activá una antes de transferir."}
         </p>
       ) : null}
 
@@ -203,7 +214,7 @@ export function CashMovementForm({
         >
           Cancelar
         </Link>
-        <SubmitButton />
+        {(type !== "transfer" || target) && <SubmitButton />}
       </div>
     </form>
   );

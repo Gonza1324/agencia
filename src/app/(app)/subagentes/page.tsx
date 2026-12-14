@@ -1,3 +1,5 @@
+import { formatMoney } from "@/lib/formatters";
+import { getTracking } from "@/features/subagents/queries";
 import Link from "next/link";
 import { Plus, Search, UserRoundX, UsersRound } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -9,6 +11,7 @@ import { cn } from "@/lib/utils";
 type SubagentsPageProps = {
   searchParams: Promise<{
     q?: string;
+    sort?: string;
     status?: string;
     error?: string;
   }>;
@@ -18,7 +21,10 @@ export default async function SubagentsPage({
   searchParams,
 }: SubagentsPageProps) {
   const params = await searchParams;
-  const subagents = await getSubagents();
+  const [subagents, tracking] = await Promise.all([
+    getSubagents(),
+    getTracking(),
+  ]);
   const normalizedSearch = params.q?.trim().toLocaleLowerCase("es-AR") ?? "";
   const statusFilter =
     params.status === "active" || params.status === "inactive"
@@ -36,6 +42,12 @@ export default async function SubagentsPage({
 
     return matchesStatus && matchesSearch;
   });
+  const by = params.sort === "deuda" ? "balance" : "count";
+  if (params.sort)
+    filteredSubagents.sort(
+      (a, b) =>
+        (tracking.get(b.id)?.[by] ?? 0) - (tracking.get(a.id)?.[by] ?? 0),
+    );
   const activeCount = subagents.filter(
     (subagent) => subagent.status === "active",
   ).length;
@@ -45,7 +57,6 @@ export default async function SubagentsPage({
     <div className="space-y-6">
       <header className="flex flex-col justify-between gap-4 border-b pb-5 md:flex-row md:items-end">
         <div>
-          <p className="text-sm font-medium text-primary">Gestión operativa</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-normal">
             Subagentes
           </h1>
@@ -122,6 +133,16 @@ export default async function SubagentsPage({
               <option value="inactive">Inactivos</option>
             </select>
           </label>
+          <select
+            aria-label="Ordenar por"
+            name="sort"
+            defaultValue={params.sort}
+            className="rounded-md border px-2"
+          >
+            <option value="">Nombre</option>
+            <option value="faltantes">Faltantes · 45 días</option>
+            <option value="deuda">Deuda</option>
+          </select>
           <button className={buttonVariants({ variant: "secondary" })}>
             Filtrar
           </button>
@@ -143,14 +164,29 @@ export default async function SubagentsPage({
               <tbody>
                 {filteredSubagents.map((subagent) => (
                   <tr key={subagent.id} className="border-t">
-                    <td className="px-5 py-4 font-medium">{subagent.name}</td>
-                    <td className="px-5 py-4 font-mono">
+                    <td
+                      data-label="Subagente"
+                      className="px-5 py-4 font-medium"
+                    >
+                      <Link
+                        className="underline"
+                        href={"/subagentes/" + subagent.id}
+                      >
+                        {subagent.name}
+                      </Link>
+                      {tracking.has(subagent.id) && (
+                        <small className="block">
+                          {tracking.get(subagent.id)?.count} faltantes · 45 días
+                        </small>
+                      )}
+                    </td>
+                    <td data-label="Máquina" className="px-5 py-4 font-mono">
                       {subagent.machine_code}
                     </td>
-                    <td className="px-5 py-4 font-medium">
+                    <td data-label="Comisión" className="px-5 py-4 font-medium">
                       {subagent.commission_percentage}%
                     </td>
-                    <td className="px-5 py-4">
+                    <td data-label="Estado" className="px-5 py-4">
                       <Badge
                         variant={
                           subagent.status === "active" ? "success" : "muted"
@@ -159,16 +195,26 @@ export default async function SubagentsPage({
                         {subagent.status === "active" ? "Activo" : "Inactivo"}
                       </Badge>
                     </td>
-                    <td className="px-5 py-4">
+                    <td data-label="Fecha de alta" className="px-5 py-4">
                       {formatShortDate(subagent.created_at)}
                     </td>
-                    <td className="px-5 py-4 text-right">
+                    <td data-label="Acciones" className="px-5 py-4 text-right">
                       <Link
                         className="font-medium text-primary hover:underline"
-                        href={`/subagentes/${subagent.id}`}
+                        href={`/subagentes/${subagent.id}/cuenta-corriente`}
                         prefetch={false}
                       >
-                        Ver detalle
+                        Cuenta ·{" "}
+                        {tracking.has(subagent.id)
+                          ? (tracking.get(subagent.id)!.balance < 0
+                              ? "A favor "
+                              : tracking.get(subagent.id)!.balance > 0
+                                ? "Debe "
+                                : "") +
+                            formatMoney(
+                              Math.abs(tracking.get(subagent.id)!.balance),
+                            )
+                          : "Ver saldo"}
                       </Link>
                     </td>
                   </tr>
@@ -205,3 +251,5 @@ export default async function SubagentsPage({
     </div>
   );
 }
+
+export const metadata = { title: "Subagentes" };

@@ -15,7 +15,7 @@ export const getSettlements = cache(
         await supabase
           .from("subagents")
           .select("id, name, machine_code")
-          .limit(500);
+          .order("name");
 
       if (matchingSubagentsError) {
         throw new Error(
@@ -36,6 +36,9 @@ export const getSettlements = cache(
           items: [],
           page: filters.page,
           pageSize: filters.pageSize,
+          totalReceived: 0,
+          totalDebt: 0,
+          voided: 0,
           total: 0,
           totalPages: 0,
         };
@@ -62,10 +65,22 @@ export const getSettlements = cache(
       query = query.in("subagent_id", matchingSubagentIds);
     }
 
-    const { count, data, error } = await query
-      .order("settlement_date", { ascending: false })
-      .order("created_at", { ascending: false })
-      .range(offset, offset + filters.pageSize - 1);
+    const [{ count, data, error }, totals] = await Promise.all([
+      query
+        .order("settlement_date", { ascending: false })
+        .order("created_at", { ascending: false })
+        .range(offset, offset + filters.pageSize - 1),
+      supabase
+        .rpc("operational_totals", {
+          p_kind: "machine",
+          p_from: filters.from,
+          p_to: filters.to,
+          p_ids: matchingSubagentIds ?? undefined,
+          p_status: filters.status,
+        })
+        .single(),
+    ]);
+    if (!totals.data) throw new Error("No se pudieron calcular los totales.");
 
     if (error) {
       throw new Error(
@@ -77,6 +92,9 @@ export const getSettlements = cache(
 
     return {
       items: data,
+      totalReceived: totals.data.received,
+      totalDebt: totals.data.debt,
+      voided: totals.data.void_count,
       page: filters.page,
       pageSize: filters.pageSize,
       total,

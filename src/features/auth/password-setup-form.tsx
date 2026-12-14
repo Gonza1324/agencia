@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 
 import { useEffect, useState, type FormEvent } from "react";
 import { LoaderCircle, Save } from "lucide-react";
@@ -11,9 +12,7 @@ type SetupStatus = "checking" | "ready" | "saving" | "error";
 export function PasswordSetupForm() {
   const [supabase] = useState(createBrowserSupabaseClient);
   const [status, setStatus] = useState<SetupStatus>("checking");
-  const [message, setMessage] = useState(
-    "Estamos validando tu invitación...",
-  );
+  const [message, setMessage] = useState("Estamos validando tu invitación...");
 
   useEffect(() => {
     let active = true;
@@ -70,12 +69,15 @@ export function PasswordSetupForm() {
       return;
     }
 
-    window.location.assign("/mi-cuenta");
+    window.location.assign("/");
   }
 
   if (status === "checking") {
     return (
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+      <div
+        role="status"
+        className="flex items-center gap-2 text-sm text-muted-foreground"
+      >
         <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
         {message}
       </div>
@@ -84,19 +86,29 @@ export function PasswordSetupForm() {
 
   if (status === "error") {
     return (
-      <p
-        className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-        role="alert"
-      >
-        {message}
-      </p>
+      <div>
+        <p
+          className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          role="alert"
+        >
+          {message}
+        </p>
+        <p className="my-3">
+          Solicitá un nuevo acceso al administrador de tu agencia.
+        </p>
+        <Link href="/" className="underline">
+          Volver al inicio
+        </Link>
+      </div>
     );
   }
 
   return (
     <form className="space-y-4" onSubmit={handleSubmit}>
       <label className="block">
-        <span className="text-sm font-medium">Nueva contraseña</span>
+        <span className="text-sm font-medium">
+          Nueva contraseña (10 a 72 caracteres)
+        </span>
         <input
           className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
           name="password"

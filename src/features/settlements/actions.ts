@@ -34,6 +34,7 @@ function parseSettlementForm(formData: FormData) {
 async function getRpcArgs(
   supabase: SupabaseClient<Database>,
   input: SettlementInput,
+  previousId?: string,
 ) {
   const { data: subagent, error } = await supabase
     .from("subagents")
@@ -46,12 +47,30 @@ async function getRpcArgs(
     throw new Error("SUBAGENT_NOT_AVAILABLE");
   }
 
+  let rate = subagent.commission_percentage;
+  if (previousId) {
+    const { data: original, error: readError } = await supabase
+      .from("daily_settlements")
+      .select("subagent_id,commission_percentage")
+      .eq("id", previousId)
+      .is("voided_at", null)
+      .single();
+    if (readError || !original) throw new Error("STALE");
+    if (original.subagent_id === input.subagentId)
+      rate = original.commission_percentage ?? rate;
+  }
   const calculated = calculateSettlementAmounts(
     input.salesAmount ?? null,
-    subagent.commission_percentage,
+    rate,
     input.prizesPaidAmount ?? null,
   );
-  const receivedAmount = input.cashAmount + input.bankAmount;
+  if (
+    input.expectedAmount !== calculated.expectedAmount ||
+    input.commissionAmount !== calculated.commissionAmount
+  )
+    throw new Error("STALE");
+  const receivedAmount =
+    Math.round((input.cashAmount + input.bankAmount) * 100) / 100;
 
   if (
     calculated.expectedAmount !== null &&
@@ -116,10 +135,12 @@ export async function createSettlementAction(
     return {
       status: "error",
       message:
-        error instanceof Error &&
-        error.message === "OVERPAYMENT_CONFIRMATION_REQUIRED"
-          ? "Confirmá el pago superior al importe esperado."
-          : "El Subagente ya no está disponible.",
+        error instanceof Error && error.message === "STALE"
+          ? "Los datos cambiaron. Actualizá y revisá la rendición."
+          : error instanceof Error &&
+              error.message === "OVERPAYMENT_CONFIRMATION_REQUIRED"
+            ? "Confirmá el pago superior al importe esperado."
+            : "El Subagente ya no está disponible.",
     };
   }
 
@@ -161,15 +182,17 @@ export async function updateSettlementAction(
   let rpcArgs;
 
   try {
-    rpcArgs = await getRpcArgs(supabase, parsed.data);
+    rpcArgs = await getRpcArgs(supabase, parsed.data, parsedId.data);
   } catch (error) {
     return {
       status: "error",
       message:
-        error instanceof Error &&
-        error.message === "OVERPAYMENT_CONFIRMATION_REQUIRED"
-          ? "Confirmá el pago superior al importe esperado."
-          : "El Subagente ya no está disponible.",
+        error instanceof Error && error.message === "STALE"
+          ? "Los datos cambiaron. Actualizá y revisá la rendición."
+          : error instanceof Error &&
+              error.message === "OVERPAYMENT_CONFIRMATION_REQUIRED"
+            ? "Confirmá el pago superior al importe esperado."
+            : "El Subagente ya no está disponible.",
     };
   }
 

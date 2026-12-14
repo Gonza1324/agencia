@@ -10,7 +10,8 @@ export default function AppError({ reset }: { reset: () => void }) {
     <div className="mx-auto max-w-xl rounded-lg border border-destructive/30 bg-destructive/10 p-6">
       <h1 className="text-xl font-semibold">No pudimos cargar esta pantalla</h1>
       <p className="mt-2 text-sm text-muted-foreground">
-        La información no se modificó. Reintentá o volvé al dashboard.
+        Si acabás de enviar una operación, revisá el historial antes de
+        repetirla. No pudimos confirmar el resultado.
       </p>
       <div className="mt-5 flex flex-wrap gap-3">
         <Button onClick={reset}>Reintentar</Button>

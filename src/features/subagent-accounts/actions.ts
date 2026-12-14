@@ -19,7 +19,7 @@ export async function createSubagentAccountMovementAction(
     subagentId: formData.get("subagentId"),
     type: formData.get("type"),
     amount: formData.get("amount"),
-    cashAccountId: formData.get("cashAccountId"),
+    cashAccountId: formData.get("cashAccountId") ?? "",
     notes: formData.get("notes"),
   });
 

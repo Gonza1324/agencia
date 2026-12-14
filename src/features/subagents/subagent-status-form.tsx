@@ -53,7 +53,11 @@ export function SubagentStatusForm({
       action={toggleSubagentStatusAction}
       onSubmit={(event) => {
         const action = activating ? "activar" : "inactivar";
-        if (!window.confirm(`¿Confirmás ${action} a ${name}?`)) {
+        if (
+          !window.confirm(
+            `¿Confirmás ${action} a ${name}? ${activating ? "" : "Dejará de figurar para nuevas rendiciones y cierres de Maquinolas. El historial se conserva. El acceso se gestiona en Usuarios."}`,
+          )
+        ) {
           event.preventDefault();
         }
       }}

@@ -1,3 +1,5 @@
+
+
 export type Json =
   | string
   | number
@@ -1342,6 +1344,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      operational_totals: {
+        Args: { p_kind:string; p_from:string; p_to:string; p_status?:string; p_ids?:string[] }
+        Returns: {received:number; debt:number; active_count:number; void_count:number}[]
+      }
       can_access_subagent: { Args: { p_subagent_id: string }; Returns: boolean }
       can_manage_users: { Args: never; Returns: boolean }
       can_operate: { Args: never; Returns: boolean }

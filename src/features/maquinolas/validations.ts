@@ -1,8 +1,16 @@
 import { z } from "zod";
 
 const money = z.preprocess(
-  (value) => Number(value),
-  z.number().finite("Ingresá un importe válido").min(0, "No puede ser negativo"),
+  (value) =>
+    value == null ||
+    String(value).trim() === "" ||
+    !/^\d+(?:\.\d{1,2})?$/.test(String(value))
+      ? NaN
+      : Number(value),
+  z
+    .number()
+    .finite("Ingresá un importe válido")
+    .min(0, "No puede ser negativo"),
 );
 
 export const maquinolaSchema = z.object({
@@ -45,8 +53,12 @@ export const maquinolaSettlementSchema = z
       .transform((value) => value || undefined),
   })
   .superRefine((value, context) => {
-    const received = value.cashAmount + value.bankAmount;
-    const expected = Math.max(value.salesAmount - value.prizesPaidAmount, 0);
+    const received =
+      Math.round((value.cashAmount + value.bankAmount) * 100) / 100;
+    const expected = Math.max(
+      Math.round((value.salesAmount - value.prizesPaidAmount) * 100) / 100,
+      0,
+    );
 
     if (received === 0 && expected !== 0) {
       context.addIssue({

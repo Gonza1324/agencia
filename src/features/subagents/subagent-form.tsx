@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { formatMoney } from "@/lib/formatters";
+import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { LoaderCircle, Save } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -60,6 +61,9 @@ function SubmitButton({ mode }: { mode: SubagentFormProps["mode"] }) {
 }
 
 export function SubagentForm({ mode, subagent }: SubagentFormProps) {
+  const [rate, setRate] = useState(
+    String(subagent?.commissionPercentage ?? 10),
+  );
   const action =
     mode === "create" ? createSubagentAction : updateSubagentAction;
   const [state, formAction] = useActionState<SubagentFormState, FormData>(
@@ -108,7 +112,8 @@ export function SubagentForm({ mode, subagent }: SubagentFormProps) {
               type="number"
               name="commissionPercentage"
               list="commission-percentages"
-              defaultValue={subagent?.commissionPercentage ?? 10}
+              value={rate}
+              onChange={(e) => setRate(e.target.value)}
               min="0"
               max="100"
               step="0.01"
@@ -128,16 +133,22 @@ export function SubagentForm({ mode, subagent }: SubagentFormProps) {
             <option value="20" />
           </datalist>
           <p className="mt-1 text-xs text-muted-foreground">
-            Elegí una sugerencia o escribí cualquier porcentaje.
+            {subagent
+              ? "Anterior: " +
+                subagent.commissionPercentage +
+                " %. Los cierres registrados conservan su tasa."
+              : "Sugerido: 10 %. Confirmá el porcentaje acordado."}{" "}
+            {rate &&
+              (+rate === 0
+                ? "Sin comisión."
+                : "Sobre $100.000: " + formatMoney(+rate * 1000))}
           </p>
           <FieldError errors={state.fieldErrors?.commissionPercentage} />
         </label>
       </div>
 
       <fieldset className="rounded-lg border p-5">
-        <legend className="px-2 font-semibold">
-          Alertas de Maquinolas
-        </legend>
+        <legend className="px-2 font-semibold">Alertas de Maquinolas</legend>
         <label className="flex cursor-pointer items-start gap-3">
           <input
             className="mt-1 h-4 w-4"
@@ -150,8 +161,9 @@ export function SubagentForm({ mode, subagent }: SubagentFormProps) {
               Mostrar alertas de atraso
             </span>
             <span className="mt-1 block text-xs text-muted-foreground">
-              Aplica a todas las Maquinolas asignadas a este Subagente, tanto
-              en el dashboard interno como en su portal.
+              Aplica a todas las Maquinolas asignadas a este Subagente, tanto en
+              Inicio de los dueños como en su portal. Se cuentan días operativos
+              sin cierre, no domingos.
             </span>
           </span>
         </label>

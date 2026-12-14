@@ -1,553 +1,421 @@
 "use client";
-
 import Link from "next/link";
-import {
-  type FormEvent,
-  useActionState,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import { useFormStatus } from "react-dom";
-import { LoaderCircle, Save } from "lucide-react";
-
+import { useActionState, useRef, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
-import {
-  createSettlementAction,
-  updateSettlementAction,
-} from "@/features/settlements/actions";
-import {
-  initialSettlementFormState,
-  type SettlementFormState,
-} from "@/features/settlements/state";
 import {
   calculateRemainingPayment,
   calculateSettlementAmounts,
 } from "@/lib/commissions";
-import { formatMoney } from "@/lib/formatters";
-import { cn } from "@/lib/utils";
+import { formatDateKey, formatMoney } from "@/lib/formatters";
+import type { SettlementFormState } from "./state";
+import { createSettlementAction, updateSettlementAction } from "./actions";
+import {
+  createMaquinolaSettlementAction,
+  updateMaquinolaSettlementAction,
+} from "@/features/maquinolas/actions";
 
-type SettlementFormProps = {
-  initialSettlementDate?: string;
-  initialSubagentId?: string;
+type Original = {
+  id: string;
+  owner: string;
+  cashAmount: number;
+  bankAmount: number;
+  settlementDate: string;
+  salesAmount: number | null;
+  prizesPaidAmount: number | null;
+  notes: string;
+  commissionPercentage?: number | null;
+  commissionAmount?: number | null;
+  expectedAmount?: number | null;
+  paymentMethod?: string;
+  subagentId?: string;
+  maquinolaId?: string;
+  prizeCredit: number;
+};
+type Base = {
+  today: string;
   mode: "create" | "edit";
+  settlement?: Original;
+  initialSettlementDate?: string;
+};
+type Machine = Base & {
+  initialSubagentId?: string;
   subagents: Array<{
-    commission_percentage: number;
     id: string;
     machine_code: string;
     name: string;
+    commission_percentage: number;
   }>;
-  settlement?: {
-    bankAmount: number;
-    cashAmount: number;
-    commissionAmount: number | null;
-    expectedAmount: number | null;
-    id: string;
-    notes: string;
-    paymentMethod: "bank_transfer" | "cash" | "mixed";
-    prizesPaidAmount: number | null;
-    salesAmount: number | null;
-    settlementDate: string;
-    subagentId: string;
-  };
-  today: string;
 };
-
-function FieldError({ errors }: { errors?: string[] }) {
-  return errors?.length ? (
-    <p className="mt-1 text-xs text-destructive" role="alert">
-      {errors[0]}
-    </p>
-  ) : null;
+type Unit = Base & {
+  initialMaquinolaId?: string;
+  maquinolas: Array<{ id: string; number: string; subagent: { name: string } }>;
+};
+export function SettlementForm(props: Machine) {
+  return <Entry {...props} />;
 }
-
-function SubmitButton({ mode }: { mode: SettlementFormProps["mode"] }) {
-  const { pending } = useFormStatus();
-
-  return (
-    <Button type="submit" disabled={pending}>
-      {pending ? (
-        <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
-      ) : (
-        <Save className="h-4 w-4" aria-hidden="true" />
-      )}
-      {pending
-        ? "Guardando..."
-        : mode === "create"
-          ? "Registrar rendición"
-          : "Guardar corrección"}
-    </Button>
-  );
+export function MaquinolaSettlementForm(props: Unit) {
+  return <Entry {...props} />;
 }
-
-export function SettlementForm({
-  initialSettlementDate,
-  initialSubagentId,
-  mode,
-  settlement,
-  subagents,
-  today,
-}: SettlementFormProps) {
-  const action =
-    mode === "create" ? createSettlementAction : updateSettlementAction;
-  const [state, formAction] = useActionState<SettlementFormState, FormData>(
+const money = (n: number | null | undefined) =>
+  n == null ? "Sin informar" : formatMoney(n);
+const cents = (v: number) => Math.round(100 * v);
+function Entry(props: Machine | Unit) {
+  const { today, settlement: old } = props;
+  const unit = "maquinolas" in props;
+  const action = unit
+    ? old
+      ? updateMaquinolaSettlementAction
+      : createMaquinolaSettlementAction
+    : old
+      ? updateSettlementAction
+      : createSettlementAction;
+  const [state, save, pending] = useActionState<SettlementFormState, FormData>(
     action,
-    initialSettlementFormState,
+    { status: "idle" },
   );
-  const formRef = useRef<HTMLFormElement>(null);
-  const confirmationInputRef = useRef<HTMLInputElement>(null);
-  const [showOverpaymentConfirmation, setShowOverpaymentConfirmation] =
-    useState(false);
-  const [subagentId, setSubagentId] = useState(
-    settlement?.subagentId ?? initialSubagentId ?? "",
+  const dialog = useRef<HTMLDialogElement>(null);
+  const confirmed = useRef<HTMLInputElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const [date, setDate] = useState(
+    old?.settlementDate ?? props.initialSettlementDate ?? today,
   );
-  const [paymentMethod, setPaymentMethod] = useState(
-    settlement?.paymentMethod ?? "cash",
+  const [id, setId] = useState(
+    old?.subagentId ??
+      old?.maquinolaId ??
+      (unit ? props.initialMaquinolaId : props.initialSubagentId) ??
+      "",
   );
-  const [cashAmount, setCashAmount] = useState(
-    settlement?.cashAmount.toString() ?? "0",
+  const [sales, setSales] = useState(String(old?.salesAmount ?? ""));
+  const [prizes, setPrizes] = useState(String(old?.prizesPaidAmount ?? ""));
+  const [cash, setCash] = useState(String(old?.cashAmount ?? 0));
+  const [bank, setBank] = useState(String(old?.bankAmount ?? 0));
+  const options = unit
+    ? props.maquinolas.map((m) => ({
+        id: m.id,
+        label: m.number + " · " + m.subagent.name,
+        rate: 0,
+      }))
+    : props.subagents.map((s) => ({
+        id: s.id,
+        label: s.machine_code + " · " + s.name,
+        rate: s.commission_percentage,
+      }));
+  const choice = options.find((o) => o.id === id);
+  const historical =
+    old && id === old.subagentId && old.commissionPercentage != null;
+  const rate = historical ? old.commissionPercentage! : (choice?.rate ?? 0);
+  const {
+    expectedAmount: expected,
+    commissionAmount: fee,
+    creditBalanceAmount: credit,
+  } = calculateSettlementAmounts(
+    sales === "" || !choice ? null : Number(sales),
+    rate,
+    Number(prizes),
   );
-  const [bankAmount, setBankAmount] = useState(
-    settlement?.bankAmount.toString() ?? "0",
-  );
-  const [salesAmount, setSalesAmount] = useState(
-    settlement?.salesAmount?.toString() ?? "",
-  );
-  const [prizesPaidAmount, setPrizesPaidAmount] = useState(
-    settlement?.prizesPaidAmount?.toString() ?? "",
-  );
-  const selectedSubagent = subagents.find(
-    (subagent) => subagent.id === subagentId,
-  );
-  const calculatedAmounts = useMemo(
-    () =>
-      calculateSettlementAmounts(
-        salesAmount === "" ? null : Number(salesAmount),
-        selectedSubagent?.commission_percentage ?? 0,
-        prizesPaidAmount === "" ? null : Number(prizesPaidAmount),
-      ),
-    [prizesPaidAmount, salesAmount, selectedSubagent?.commission_percentage],
-  );
-  const receivedAmount = (Number(cashAmount) || 0) + (Number(bankAmount) || 0);
-  const overpaymentAmount =
-    calculatedAmounts.expectedAmount === null
-      ? 0
-      : Math.max(
-          Math.round(
-            (receivedAmount -
-              calculatedAmounts.expectedAmount +
-              Number.EPSILON) *
-              100,
-          ) / 100,
-          0,
-        );
-
-  function resetOverpaymentConfirmation() {
-    if (confirmationInputRef.current) {
-      confirmationInputRef.current.value = "false";
-    }
+  const paid = (cents(+cash) + cents(+bank)) / 100;
+  const excess = Math.max(0, cents(paid) - cents(expected ?? 0)) / 100;
+  const delta = (cents(expected ?? 0) - cents(paid) - cents(credit)) / 100;
+  const method = +bank > 0 ? (+cash > 0 ? "mixed" : "bank_transfer") : "cash";
+  const unchanged =
+    old &&
+    date === old.settlementDate &&
+    id === (old.subagentId ?? old.maquinolaId) &&
+    old.salesAmount === +sales &&
+    old.prizesPaidAmount === +prizes &&
+    old.cashAmount === +cash &&
+    old.bankAmount === +bank;
+  const back = unit ? "/maquinolas" : "/rendiciones";
+  const key = unit ? "maquinolaId" : "subagentId";
+  function error(name: string) {
+    const message = state.fieldErrors?.[name]?.[0];
+    return message ? (
+      <span
+        className="block text-sm text-destructive"
+        role="alert"
+        id={name + "-error"}
+      >
+        {message}
+      </span>
+    ) : null;
   }
-
-  function selectPaymentMethod(nextCashAmount: string, nextBankAmount: string) {
-    const nextCash = Number(nextCashAmount) || 0;
-    const nextBank = Number(nextBankAmount) || 0;
-
-    setPaymentMethod(
-      nextCash > 0 && nextBank > 0
-        ? "mixed"
-        : nextBank > 0
-          ? "bank_transfer"
-          : "cash",
+  function amount(
+    name: string,
+    label: string,
+    value: string,
+    set: (v: string) => void,
+    other?: string,
+  ) {
+    const remaining = calculateRemainingPayment(
+      expected ?? 0,
+      Number(other ?? 0),
+    );
+    return (
+      <div>
+        <label htmlFor={name}>{label}</label>
+        <input
+          id={name}
+          className="field text-right"
+          type="number"
+          name={name}
+          step="0.01"
+          min="0"
+          required
+          value={value}
+          onChange={(e) => set(e.target.value)}
+          aria-invalid={!!state.fieldErrors?.[name]}
+          aria-describedby={error(name) ? name + "-error" : undefined}
+        />
+        {error(name)}
+        {other !== undefined && (
+          <Button
+            type="button"
+            className="mt-2 w-full text-sm"
+            variant="secondary"
+            disabled={expected === null}
+            onClick={() => set(String(remaining))}
+          >
+            Completar {label} {expected !== null && "· " + money(remaining)}
+          </Button>
+        )}
+      </div>
     );
   }
-
-  function fillRemaining(method: "bank" | "cash") {
-    const expectedAmount = calculatedAmounts.expectedAmount ?? 0;
-    const otherAmount =
-      method === "cash" ? Number(bankAmount) || 0 : Number(cashAmount) || 0;
-    const remainingAmount = calculateRemainingPayment(
-      expectedAmount,
-      otherAmount,
-    );
-    const formattedAmount = remainingAmount.toString();
-
-    resetOverpaymentConfirmation();
-
-    if (method === "cash") {
-      setCashAmount(formattedAmount);
-      selectPaymentMethod(formattedAmount, bankAmount);
-    } else {
-      setBankAmount(formattedAmount);
-      selectPaymentMethod(cashAmount, formattedAmount);
-    }
-  }
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    if (
-      overpaymentAmount > 0 &&
-      confirmationInputRef.current?.value !== "true"
-    ) {
-      event.preventDefault();
-      setShowOverpaymentConfirmation(true);
-    }
-  }
-
-  function confirmOverpayment() {
-    if (confirmationInputRef.current) {
-      confirmationInputRef.current.value = "true";
-    }
-    setShowOverpaymentConfirmation(false);
-    formRef.current?.requestSubmit();
-  }
-
+  const diff: Array<[string, string, string]> = old
+    ? [
+        ["Equipo", old.owner, choice?.label ?? "Sin selección"],
+        ["Cierre", old.settlementDate, date],
+        ["Venta", money(old.salesAmount), money(+sales)],
+        ["Premios", money(old.prizesPaidAmount), money(+prizes)],
+        ...(!unit
+          ? [
+              ["Comisión", money(old.commissionAmount), money(fee)] as [
+                string,
+                string,
+                string,
+              ],
+            ]
+          : []),
+        ["Efectivo", money(old.cashAmount), money(+cash)],
+        ["Banco", money(old.bankAmount), money(+bank)],
+        [
+          "Cuenta (− a favor)",
+          money(
+            (old.expectedAmount ?? 0) -
+              old.prizeCredit -
+              old.cashAmount -
+              old.bankAmount,
+          ),
+          money(delta),
+        ],
+      ]
+    : [];
   return (
     <form
-      ref={formRef}
-      action={formAction}
-      className="space-y-6"
-      onSubmit={handleSubmit}
+      ref={form}
+      action={save}
+      className="space-y-4"
+      onChange={() => {
+        if (confirmed.current) confirmed.current.value = "false";
+      }}
+      onSubmit={(e) => {
+        if (excess > 0 && confirmed.current?.value !== "true") {
+          e.preventDefault();
+          dialog.current?.showModal();
+        }
+      }}
     >
       <input
-        ref={confirmationInputRef}
-        type="hidden"
+        ref={confirmed}
         name="confirmOverpayment"
+        type="hidden"
         defaultValue="false"
       />
-      {settlement ? (
-        <input type="hidden" name="id" value={settlement.id} />
-      ) : null}
-
-      <div className="grid gap-5 md:grid-cols-2">
-        <label className="block">
-          <span className="text-sm font-medium">Fecha operativa</span>
+      <input name="paymentMethod" type="hidden" value={method} />
+      {old && <input name="id" type="hidden" value={old.id} />}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label>
+          Fecha del cierre
           <input
-            className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
-            type="date"
+            className="field"
             name="settlementDate"
-            defaultValue={
-              settlement?.settlementDate ?? initialSettlementDate ?? today
-            }
+            type="date"
+            required
             max={today}
-            aria-invalid={Boolean(state.fieldErrors?.settlementDate)}
-            required
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
           />
-          <FieldError errors={state.fieldErrors?.settlementDate} />
+          {error("settlementDate")}
         </label>
-
-        <label className="block">
-          <span className="text-sm font-medium">Subagente</span>
+        <label>
+          {unit ? "Maquinola · Sin comisión" : "Subagente"}
           <select
-            className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
-            name="subagentId"
-            value={subagentId}
-            onChange={(event) => {
-              resetOverpaymentConfirmation();
-              setSubagentId(event.target.value);
-            }}
-            aria-invalid={Boolean(state.fieldErrors?.subagentId)}
+            className="field"
             required
+            name={key}
+            value={id}
+            onChange={(e) => setId(e.target.value)}
           >
-            <option value="" disabled>
-              Seleccionar Subagente
+            <option disabled value="">
+              Seleccioná un equipo
             </option>
-            {subagents.map((subagent) => (
-              <option key={subagent.id} value={subagent.id}>
-                {subagent.name} · {subagent.machine_code}
+            {options.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.label}
               </option>
             ))}
           </select>
-          <FieldError errors={state.fieldErrors?.subagentId} />
+          {error(key)}
         </label>
       </div>
-
-      <fieldset className="rounded-lg border p-5">
-        <legend className="px-2 font-semibold">Información del cierre</legend>
-        <div className="grid gap-5 md:grid-cols-2">
-          <MoneyField
-            label="Venta del día"
-            name="salesAmount"
-            value={salesAmount}
-            onChange={(value) => {
-              resetOverpaymentConfirmation();
-              setSalesAmount(value);
-            }}
-            errors={state.fieldErrors?.salesAmount}
-            required
-          />
-          <CalculatedMoneyField
-            label={`Comisión${
-              selectedSubagent
-                ? ` (${selectedSubagent.commission_percentage}%)`
-                : ""
-            }`}
-            name="commissionAmount"
-            value={calculatedAmounts.commissionAmount}
-            errors={state.fieldErrors?.commissionAmount}
-          />
-          <MoneyField
-            label="Premios pagados"
-            name="prizesPaidAmount"
-            value={prizesPaidAmount}
-            onChange={(value) => {
-              resetOverpaymentConfirmation();
-              setPrizesPaidAmount(value);
-            }}
-            errors={state.fieldErrors?.prizesPaidAmount}
-            required
-          />
-          <CalculatedMoneyField
-            label="Importe que debía rendir"
-            name="expectedAmount"
-            value={calculatedAmounts.expectedAmount}
-            errors={state.fieldErrors?.expectedAmount}
-          />
+      <fieldset className="panel">
+        <legend>Información del cierre</legend>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {amount(
+            "salesAmount",
+            "Fin de jornada (venta del día)",
+            sales,
+            setSales,
+          )}
+          {amount("prizesPaidAmount", "Premios pagados", prizes, setPrizes)}
         </div>
-        <p className="mt-3 text-xs text-muted-foreground">
-          La comisión y el importe a rendir se calculan automáticamente con el
-          porcentaje configurado para el Subagente.
+        {!unit && (
+          <>
+            <input type="hidden" name="commissionAmount" value={fee ?? ""} />
+            <input type="hidden" name="expectedAmount" value={expected ?? ""} />
+            <p className="ledger">
+              Comisión {choice && rate + " %"} {historical && "original"}
+              <b>{money(fee)}</b>
+            </p>
+            {error("commissionAmount")}
+          </>
+        )}
+        <p className="ledger">
+          Esperado <b>{money(expected)}</b>
         </p>
-        {calculatedAmounts.creditBalanceAmount > 0 ? (
-          <p
-            className="mt-4 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"
-            role="status"
-          >
-            Saldo a favor que se acreditará en la cuenta corriente:{" "}
-            {formatMoney(calculatedAmounts.creditBalanceAmount)}
-          </p>
-        ) : null}
+        {error("expectedAmount")}
+        {credit > 0 && <p>A favor por premios: {money(credit)}</p>}
       </fieldset>
 
-      <fieldset className="rounded-lg border p-5">
-        <legend className="px-2 font-semibold">Pago recibido</legend>
-        <div className="grid gap-5 md:grid-cols-3">
-          <label className="block">
-            <span className="text-sm font-medium">Medio de pago</span>
-            <select
-              className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
-              name="paymentMethod"
-              value={paymentMethod}
-              onChange={(event) =>
-                setPaymentMethod(
-                  event.target.value as "bank_transfer" | "cash" | "mixed",
-                )
-              }
-            >
-              <option value="cash">Efectivo</option>
-              <option value="bank_transfer">Transferencia</option>
-              <option value="mixed">Mixto</option>
-            </select>
-            <FieldError errors={state.fieldErrors?.paymentMethod} />
-          </label>
-          <MoneyField
-            label="Monto efectivo"
-            name="cashAmount"
-            value={cashAmount}
-            onChange={(value) => {
-              resetOverpaymentConfirmation();
-              setCashAmount(value);
-              selectPaymentMethod(value, bankAmount);
-            }}
-            onFillRemaining={() => fillRemaining("cash")}
-            fillRemainingDisabled={calculatedAmounts.expectedAmount === null}
-            errors={state.fieldErrors?.cashAmount}
-            required
-          />
-          <MoneyField
-            label="Monto banco"
-            name="bankAmount"
-            value={bankAmount}
-            onChange={(value) => {
-              resetOverpaymentConfirmation();
-              setBankAmount(value);
-              selectPaymentMethod(cashAmount, value);
-            }}
-            onFillRemaining={() => fillRemaining("bank")}
-            fillRemainingDisabled={calculatedAmounts.expectedAmount === null}
-            errors={state.fieldErrors?.bankAmount}
-            required
-          />
+      <fieldset className="panel">
+        <legend>Pago recibido</legend>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {amount("cashAmount", "Efectivo", cash, setCash, bank)}
+          {amount("bankAmount", "Banco", bank, setBank, cash)}
         </div>
-        <p className="mt-3 text-xs text-muted-foreground">
-          Podés completar automáticamente lo que falta en efectivo o banco. Si
-          usás ambos, el medio de pago cambia a Mixto.
-        </p>
+        {error("paymentMethod")}
       </fieldset>
-
       <label className="block">
-        <span className="text-sm font-medium">Observaciones</span>
+        Observaciones
         <textarea
-          className="mt-1 min-h-28 w-full resize-y rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+          className="field"
           name="notes"
-          defaultValue={settlement?.notes}
+          defaultValue={old?.notes}
           maxLength={1000}
-          placeholder="Información adicional del cierre"
         />
-        <FieldError errors={state.fieldErrors?.notes} />
+        {error("notes")}
       </label>
-
-      {state.message ? (
-        <p
-          className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-          role="alert"
-        >
+      {old && (
+        <div className="panel">
+          <h2>Revisá la corrección</h2>
+          {diff
+            .filter(([, a, b]) => a !== b)
+            .map(([label, a, b]) => (
+              <p className="ledger" key={label}>
+                {label}
+                <b>
+                  {a} → {b}
+                </b>
+              </p>
+            ))}
+          <p>
+            {unchanged && !unit
+              ? "Solo se actualizará la nota. Se conservan los pagos y la caja original."
+              : "Se anularán los movimientos anteriores y se registrará el reemplazo en la caja de hoy."}
+          </p>
+        </div>
+      )}
+      {state.message && (
+        <p role="alert" className="text-destructive">
           {state.message}
         </p>
-      ) : null}
-
-      {mode === "edit" ? (
-        <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          La corrección anulará la versión actual y creará una nueva para
-          conservar el historial.
+      )}
+      <div className="panel">
+        <p className="text-sm text-muted-foreground">
+          Cierre {date && formatDateKey(date)} ·{" "}
+          {unchanged && !unit
+            ? "Caja original"
+            : "Caja del " + formatDateKey(today)}
         </p>
-      ) : null}
-
-      <div className="flex flex-wrap justify-end gap-3 border-t pt-5">
-        <Link
-          href={settlement ? `/rendiciones/${settlement.id}` : "/rendiciones"}
-          className={cn(buttonVariants({ variant: "secondary" }))}
-        >
-          Cancelar
-        </Link>
-        <SubmitButton mode={mode} />
-      </div>
-
-      {showOverpaymentConfirmation ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              setShowOverpaymentConfirmation(false);
-            }
-          }}
-        >
-          <section
-            aria-describedby="overpayment-description"
-            aria-labelledby="overpayment-title"
-            aria-modal="true"
-            className="w-full max-w-md rounded-xl border bg-card p-6 shadow-2xl"
-            role="dialog"
-          >
-            <h2 id="overpayment-title" className="text-xl font-semibold">
-              El pago supera el importe esperado
-            </h2>
-            <p
-              id="overpayment-description"
-              className="mt-3 text-sm leading-6 text-muted-foreground"
-            >
-              Se recibieron {formatMoney(receivedAmount)} y se esperaban{" "}
-              {formatMoney(calculatedAmounts.expectedAmount ?? 0)}. La
-              diferencia de {formatMoney(overpaymentAmount)} quedará como saldo
-              a favor en la cuenta corriente del Subagente.
-            </p>
-            <p className="mt-3 text-sm font-medium">
-              ¿Querés registrar igualmente la rendición?
-            </p>
-            <div className="mt-6 flex justify-end gap-3">
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => setShowOverpaymentConfirmation(false)}
-              >
-                Revisar importes
-              </Button>
-              <Button type="button" onClick={confirmOverpayment}>
-                Confirmar y guardar
-              </Button>
-            </div>
-          </section>
+        <div className="ledger">
+          Esperado {money(expected)}
+          <span>Recibido {money(paid)}</span>
         </div>
-      ) : null}
-    </form>
-  );
-}
-
-function MoneyField({
-  defaultValue,
-  errors,
-  fillRemainingDisabled,
-  label,
-  name,
-  onChange,
-  onFillRemaining,
-  required,
-  value,
-}: {
-  defaultValue?: number | null;
-  errors?: string[];
-  fillRemainingDisabled?: boolean;
-  label: string;
-  name: string;
-  onChange?: (value: string) => void;
-  onFillRemaining?: () => void;
-  required?: boolean;
-  value?: string;
-}) {
-  return (
-    <div className="block">
-      <div className="flex min-h-7 items-center justify-between gap-2">
-        <label className="text-sm font-medium" htmlFor={name}>
-          {label}
-        </label>
-        {onFillRemaining ? (
+        {expected !== null && (
+          <p className={delta > 0 ? "text-amber-800" : "text-primary"}>
+            <strong>
+              {delta < 0
+                ? "A favor en cuenta: " + money(-delta)
+                : delta > 0
+                  ? "Falta rendir: " + money(delta)
+                  : "Sin diferencia"}
+            </strong>
+          </p>
+        )}
+        <div className="mt-4 flex flex-wrap justify-end gap-2">
+          <Link
+            className={buttonVariants({ variant: "secondary" })}
+            href={
+              old
+                ? (unit ? "/maquinolas/cierres/" : "/rendiciones/") + old.id
+                : back
+            }
+          >
+            Cancelar
+          </Link>
+          <Button type="submit" disabled={pending}>
+            {pending
+              ? "Guardando…"
+              : old
+                ? "Guardar corrección"
+                : unit
+                  ? "Registrar cierre"
+                  : "Registrar rendición"}
+          </Button>
+        </div>
+      </div>
+      <dialog
+        ref={dialog}
+        aria-labelledby="excess-title"
+        aria-describedby="excess-copy"
+        className="mx-auto my-auto w-[min(92%,28rem)] rounded-xl p-6 backdrop:bg-slate-950/50"
+      >
+        <h2 id="excess-title">Pago superior al esperado</h2>
+        <p id="excess-copy" className="my-4">
+          {choice?.label}: recibiste {money(paid)} y se esperaban{" "}
+          {money(expected)}. Se acreditarán {money(excess)} por el excedente
+          {credit > 0 ? " y " + money(credit) + " por premios" : ""}.
+        </p>
+        <div className="flex flex-wrap gap-3">
           <Button
             type="button"
             variant="secondary"
-            size="sm"
-            className="h-7 px-2 text-xs"
-            disabled={fillRemainingDisabled}
-            onClick={onFillRemaining}
+            onClick={() => dialog.current?.close()}
           >
-            Completar restante
+            Revisar importes
           </Button>
-        ) : null}
-      </div>
-      <input
-        id={name}
-        className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
-        type="number"
-        name={name}
-        defaultValue={defaultValue ?? ""}
-        value={value}
-        onChange={
-          onChange ? (event) => onChange(event.target.value) : undefined
-        }
-        min="0"
-        step="0.01"
-        required={required}
-        aria-invalid={Boolean(errors)}
-      />
-      <FieldError errors={errors} />
-    </div>
-  );
-}
-
-function CalculatedMoneyField({
-  errors,
-  label,
-  name,
-  value,
-}: {
-  errors?: string[];
-  label: string;
-  name: string;
-  value: number | null;
-}) {
-  return (
-    <label className="block">
-      <span className="text-sm font-medium">{label}</span>
-      <input
-        className="mt-1 h-10 w-full rounded-md border bg-muted/60 px-3 text-sm font-medium text-foreground"
-        type="number"
-        name={name}
-        value={value ?? ""}
-        min="0"
-        step="0.01"
-        readOnly
-        aria-readonly="true"
-        aria-invalid={Boolean(errors)}
-      />
-      <FieldError errors={errors} />
-    </label>
+          <Button
+            type="button"
+            onClick={() => {
+              dialog.current?.close();
+              if (confirmed.current) confirmed.current.value = "true";
+              form.current?.requestSubmit();
+            }}
+          >
+            Confirmar y guardar
+          </Button>
+        </div>
+      </dialog>
+    </form>
   );
 }

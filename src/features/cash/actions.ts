@@ -3,10 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import {
-  requireOperator,
-  requireOwnerAdmin,
-} from "@/features/auth/guards";
+import { requireOperator, requireOwnerAdmin } from "@/features/auth/guards";
 import type { CashFormState } from "@/features/cash/state";
 import {
   cashCategorySchema,
@@ -22,7 +19,7 @@ export async function createCashMovementAction(
     type: formData.get("type"),
     direction: formData.get("direction"),
     accountId: formData.get("accountId"),
-    categoryId: formData.get("categoryId"),
+    categoryId: formData.get("categoryId") ?? "",
     amount: formData.get("amount"),
     ownerName: formData.get("ownerName"),
     description: formData.get("description"),
@@ -95,7 +92,9 @@ export async function saveCashCategoryAction(formData: FormData) {
   const { error } = await operation;
 
   if (error) {
-    redirect("/configuracion/categorias-caja?error=save");
+    redirect(
+      "/configuracion/categorias-caja?error=save&row=" + (parsed.data.id ?? ""),
+    );
   }
 
   revalidatePath("/caja");

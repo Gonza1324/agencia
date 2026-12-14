@@ -26,3 +26,5 @@ export default async function NewCashMovementPage() {
     </div>
   );
 }
+
+export const metadata = { title: "Nuevo movimiento" };

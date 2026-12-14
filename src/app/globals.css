@@ -14,7 +14,7 @@
   --destructive: 0 72% 46%;
   --destructive-foreground: 0 0% 100%;
   --border: 214 18% 84%;
-  --input: 214 18% 84%;
+  --input: 212 12% 52%;
   --ring: 166 85% 25%;
 }
 
@@ -60,5 +60,166 @@ a {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+@layer components {
+  .panel {
+    @apply rounded-xl border bg-card p-4 sm:p-5;
+  }
+  .panel h2,
+  .panel legend {
+    @apply text-lg font-semibold;
+  }
+  .field {
+    @apply mt-1 block min-h-11 w-full rounded-md border bg-card px-3 py-2 text-base;
+  }
+  .ledger {
+    @apply flex flex-wrap items-center justify-between gap-2 border-b py-3 text-sm last:border-0;
+  }
+  .ledger dd,
+  .ledger b {
+    @apply ml-auto text-right font-semibold;
+  }
+  .filters {
+    @apply flex flex-wrap items-end gap-3;
+  }
+  .filters label {
+    @apply grow text-sm;
+  }
+  .tabs {
+    @apply flex flex-wrap gap-3 border-b text-sm font-medium;
+  }
+  .tabs a {
+    @apply inline-flex min-h-11 items-center border-b-2 border-transparent px-1 text-muted-foreground;
+  }
+  .tabs a[aria-current="page"] {
+    @apply border-primary text-primary;
+  }
+  .mobile-item {
+    @apply flex flex-auto flex-col items-center justify-center gap-1 px-1 py-3 text-xs font-medium text-muted-foreground;
+  }
+  .mobile-item[aria-current="page"] {
+    @apply bg-primary/10 text-primary;
+  }
+}
+body {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  caret-color: hsl(var(--primary));
+}
+main,
+main
+  :where(
+    div,
+    section,
+    article,
+    form,
+    label,
+    fieldset,
+    details,
+    select,
+    input,
+    textarea
+  ),
+dialog {
+  min-width: 0;
+}
+main {
+  max-width: 100rem;
+  margin-inline: auto;
+}
+h1 {
+  font-size: 1.625rem !important;
+  line-height: 1.2 !important;
+  letter-spacing: -0.025em !important;
+  text-wrap: balance;
+}
+h2 {
+  letter-spacing: -0.012em;
+}
+summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: 10px;
+}
+summary:hover,
+main a.underline:hover {
+  color: hsl(var(--primary));
+}
+:where(button, a):active {
+  opacity: 0.82;
+}
+input:not([readonly]),
+select,
+textarea {
+  border-color: hsl(var(--input));
+  max-width: 100%;
+}
+input::placeholder,
+textarea::placeholder {
+  color: #596777;
+}
+input[type="number"] {
+  text-align: right;
+}
+input[aria-invalid="true"],
+select[aria-invalid="true"] {
+  border-color: hsl(var(--destructive));
+}
+@media (max-width: 1023px) {
+  html {
+    scroll-padding-bottom: 6rem;
+  }
+  input:not([type="checkbox"], [type="radio"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+    min-height: 44px;
+  }
+  main button {
+    min-height: 44px;
+  }
+  main .text-2xl {
+    font-size: 1.25rem;
+  }
+}
+@media (max-width: 1239px) {
+  main table:has(td[data-label]),
+  main table:has(td[data-label]) :is(tbody, tr) {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  main table:has(td[data-label]) thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  main table:has(td[data-label]) tr {
+    padding: 0.7rem 1rem;
+  }
+  main td[data-label] {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    text-align: right;
+    gap: 0.35rem 0.75rem;
+    width: auto;
+    padding: 0.24rem 0;
+  }
+  main td[data-label]::before {
+    content: attr(data-label);
+    font: 500 0.8rem/1.45 system-ui;
+    color: hsl(var(--muted-foreground));
+    text-align: left;
+  }
+  main td[data-label] a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
   }
 }
