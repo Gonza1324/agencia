@@ -1,4 +1,4 @@
-import { MissingDates } from "@/components/ui/history";
+import { OverduePanel } from "@/features/dashboard/overdue-panel";
 import Link from "next/link";
 import {
   Banknote,
@@ -62,14 +62,10 @@ const statusPresentation: Record<
 
 export default async function DashboardPage() {
   const dashboard = await getDailyDashboard();
-  const configuredAlertRows = dashboard.alertRows;
   const hasClosureDifference =
     Number(dashboard.closure?.cash_difference ?? 0) !== 0 ||
     Number(dashboard.closure?.bank_difference ?? 0) !== 0;
-  const maquinolaAlertRows = dashboard.maquinolaRows.filter(
-    (row) =>
-      row.overdue_alerts_enabled && row.delay_days >= row.overdue_min_days,
-  );
+
 
   return (
     <div className="space-y-6">
@@ -143,119 +139,7 @@ export default async function DashboardPage() {
           </div>
         )}
       </section>
-      {dashboard.userIsOwner && (
-        <section className="panel">
-          <div className="flex flex-wrap justify-between gap-2">
-            <h2>Seguimiento de atrasos</h2>
-            <Link
-              href="/configuracion/usuarios"
-              className="text-primary underline"
-            >
-              Configurar alertas
-            </Link>
-          </div>
-          <div className="tabs lg:hidden">
-            <a href="#machines">
-              Máquinas ·{" "}
-              {dashboard.alertPreferences.overdue_alerts_enabled
-                ? configuredAlertRows.length
-                : "No activas"}
-            </a>
-            <a href="#units">Maquinolas · {maquinolaAlertRows.length}</a>
-          </div>
-          <p className="my-2 text-sm">
-            Últimos {dashboard.alertPreferences.overdue_lookback_days} días ·
-            Máquinas desde {dashboard.alertPreferences.overdue_min_days}{" "}
-            {dashboard.alertPreferences.overdue_min_days === 1
-              ? "día operativo"
-              : "días operativos"}
-            . Maquinolas según el plazo de cada subagente. Un faltante no genera
-            deuda.
-          </p>
-          <div className="grid gap-4 lg:grid-cols-2">
-            {[
-              {
-                name: "Máquinas",
-                enabled: dashboard.alertPreferences.overdue_alerts_enabled,
-                href:
-                  "/rendiciones?view=faltantes&from=" + dashboard.alertStart,
-                rows: configuredAlertRows.map((r) => ({
-                  id: r.subagent_id,
-                  title: r.subagent_name + " · " + r.machine_code,
-                  dates: r.missing_dates,
-                  href: "/rendiciones/nueva?subagent=" + r.subagent_id,
-                  detail: "/subagentes/" + r.subagent_id,
-                  info:
-                    "Saldo: " +
-                    formatMoney(r.known_balance) +
-                    (r.last_settlement_date
-                      ? " · Último cierre: " +
-                        formatDateKey(r.last_settlement_date)
-                      : ""),
-                })),
-              },
-              {
-                name: "Maquinolas",
-                enabled: dashboard.maquinolaRows.some(
-                  (r) => r.overdue_alerts_enabled,
-                ),
-                href: "/maquinolas?view=faltantes&from=" + dashboard.alertStart,
-                rows: maquinolaAlertRows.map((r) => ({
-                  id: r.maquinola_id,
-                  title: r.subagent_name + " · " + r.maquinola_number,
-                  dates: r.missing_dates,
-                  href: "/maquinolas/cierres/nuevo?maquinola=" + r.maquinola_id,
-                  detail: "/maquinolas/" + r.maquinola_id,
-                  info: r.last_settlement_date
-                    ? "Último cierre: " + formatDateKey(r.last_settlement_date)
-                    : "Sin cierre previo",
-                })),
-              },
-            ].map((group) => (
-              <div
-                id={group.name === "Máquinas" ? "machines" : "units"}
-                key={group.name}
-              >
-                <Link
-                  className="ledger font-semibold text-primary underline"
-                  href={group.href}
-                >
-                  {group.name} ·{" "}
-                  {group.enabled
-                    ? group.rows.length + " con alerta"
-                    : "Sin alertas habilitadas"}
-                </Link>
-                {group.rows.map((row) => (
-                  <details key={row.id} className="border-b py-1">
-                    <summary>
-                      <span className="font-medium">{row.title}</span> ·{" "}
-                      <b
-                        className={
-                          row.dates.length >= 3
-                            ? "text-red-800"
-                            : "text-amber-800"
-                        }
-                      >
-                        {row.dates.length}{" "}
-                        {row.dates.length === 1 ? "faltante" : "faltantes"}
-                      </b>{" "}
-                      · desde {formatDateKey(row.dates.at(-1)!)}
-                    </summary>
-                    <p className="text-sm">{row.info}</p>
-                    <Link
-                      className="inline-block py-2 text-primary underline"
-                      href={row.detail}
-                    >
-                      Ver ficha
-                    </Link>
-                    <MissingDates dates={row.dates} href={row.href} />
-                  </details>
-                ))}
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+      {dashboard.userIsOwner && <OverduePanel dashboard={dashboard} />}
       <section className="rounded-lg border bg-card">
         <div className="flex flex-col gap-4 border-b px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
           <div>

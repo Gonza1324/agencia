@@ -4,9 +4,11 @@ import { buttonVariants } from "./button";
 export function MissingDates({
   dates,
   href,
+  preview = 2,
 }: {
   dates: string[];
   href?: string;
+  preview?: number;
 }) {
   if (!dates.length) return null;
   const links = (list: string[]) => (
@@ -28,13 +30,16 @@ export function MissingDates({
     </div>
   );
   const sorted = [...dates].sort();
+  const remaining = sorted.length - preview;
   return (
     <div>
-      {links(sorted.slice(0, 2))}
-      {sorted.length > 2 && (
+      {links(sorted.slice(0, preview))}
+      {remaining > 0 && (
         <details>
-          <summary>Ver {dates.length - 2} fechas más</summary>
-          {links(sorted.slice(2))}
+          <summary>
+            Ver {remaining} {remaining === 1 ? "fecha" : "fechas"} más
+          </summary>
+          {links(sorted.slice(preview))}
         </details>
       )}
     </div>
