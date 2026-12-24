@@ -103,7 +103,7 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
 
       {report.canLink && report.daily && (
         <div className="flex flex-wrap gap-4 text-primary underline">
-          <Link href={"/cierre-diario?date=" + report.anchorDate}>
+          <Link href={"/caja?view=arqueo&date=" + report.anchorDate}>
             Ver arqueo
           </Link>
           <Link href={"/caja?date=" + report.anchorDate}>
@@ -150,7 +150,8 @@ function DailyReport({
           <div>
             <CardTitle>Diferencias de Caja</CardTitle>
             <p className="mt-1 text-sm text-muted-foreground">
-              Resultado del cierre diario seleccionado.
+              Los arqueos ajustan el disponible. Estas diferencias corresponden
+              solo al cierre de jornada.
             </p>
           </div>
           <Badge
@@ -177,12 +178,12 @@ function DailyReport({
           <DifferenceCard
             label="Diferencia de efectivo"
             value={Number(data.cash_difference)}
-            inactive={!closure}
+            inactive={closure?.status !== "closed"}
           />
           <DifferenceCard
             label="Diferencia de banco"
             value={Number(data.bank_difference)}
-            inactive={!closure}
+            inactive={closure?.status !== "closed"}
           />
         </CardContent>
       </Card>

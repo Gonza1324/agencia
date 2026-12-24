@@ -23,8 +23,11 @@ export const getCashPageData = cache(
           "related_settlement_id.not.is.null,related_maquinola_settlement_id.not.is.null",
         )
         .is("voided_at", null);
+    if (params.origin === "counts")
+      query = query.not("cash_count_id", "is", null);
     if (params.origin === "manual")
       query = query
+        .is("cash_count_id", null)
         .is("related_settlement_id", null)
         .is("related_maquinola_settlement_id", null)
         .is("related_expense_obligation_id", null)
@@ -100,4 +103,11 @@ export const getCashCategories = cache(async () => {
   }
 
   return data;
+});
+
+export const getCashBalances = cache(async () => {
+  const { supabase, profile } = await requireOperator();
+  const { data, error } = await supabase.rpc("get_cash_summary").single();
+  if (error) throw new Error("No se pudieron calcular los saldos de Caja.");
+  return { summary: data, owner: profile.role === "owner_admin" };
 });

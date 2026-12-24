@@ -1,3 +1,4 @@
+import { allPages } from "@/lib/pages";
 import { cache } from "react";
 
 import { requireOperator } from "@/features/auth/guards";
@@ -9,8 +10,8 @@ export const getDailyClosureData = cache(async (requestedDate?: string) => {
   const businessDate = parsedDate.success
     ? parsedDate.data
     : getArgentinaDateKey();
-  const { supabase } = await requireOperator();
-  const [summaryResult, closureResult] = await Promise.all([
+  const { supabase, profile } = await requireOperator();
+  const [summaryResult, closureResult, counts] = await Promise.all([
     supabase.rpc("get_daily_closure_summary", {
       p_business_date: businessDate,
     }),
@@ -21,6 +22,17 @@ export const getDailyClosureData = cache(async (requestedDate?: string) => {
       )
       .eq("business_day.date", businessDate)
       .maybeSingle(),
+    allPages((start, end) =>
+      supabase
+        .from("cash_counts")
+        .select(
+          "*, business_day:business_days!inner(date), actor:profiles!cash_counts_counted_by_fkey(full_name)",
+        )
+        .eq("business_day.date", businessDate)
+        .order("counted_at", { ascending: false })
+        .order("id")
+        .range(start, end),
+    ),
   ]);
 
   if (summaryResult.error) {
@@ -37,6 +49,8 @@ export const getDailyClosureData = cache(async (requestedDate?: string) => {
 
   return {
     businessDate,
+    counts,
+    owner: profile.role === "owner_admin",
     closure: closureResult.data,
     summary: summaryResult.data[0],
   };

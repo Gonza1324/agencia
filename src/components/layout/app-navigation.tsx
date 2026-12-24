@@ -7,7 +7,6 @@ import { usePathname } from "next/navigation";
 import {
   Banknote,
   BarChart3,
-  CalendarCheck,
   CalendarClock,
   LayoutDashboard,
   LogOut,
@@ -28,7 +27,6 @@ const iconMap = {
   subagents: UsersRound,
   cash: Banknote,
   expenses: CalendarClock,
-  closure: CalendarCheck,
   reports: BarChart3,
   settings: Settings,
 };

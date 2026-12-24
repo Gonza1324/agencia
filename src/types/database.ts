@@ -350,10 +350,31 @@ export type Database = {
           },
         ]
       }
+      cash_counts: {
+        Row: {
+          id: string
+          business_day_id: string
+          counted_by: string
+          counted_at: string
+          expected_cash: number
+          expected_bank: number
+          counted_cash: number
+          reported_bank: number
+          note: string | null
+          source_closure_id: string | null
+        }
+        Insert: never
+        Update: never
+        Relationships: [
+          { foreignKeyName: "cash_counts_business_day_id_fkey"; columns: ["business_day_id"]; isOneToOne: false; referencedRelation: "business_days"; referencedColumns: ["id"] },
+          { foreignKeyName: "cash_counts_counted_by_fkey"; columns: ["counted_by"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] }
+        ]
+      }
       cash_movements: {
         Row: {
           amount: number
           business_day_id: string
+          cash_count_id: string | null
           cash_account_id: string
           category_id: string | null
           created_at: string
@@ -378,6 +399,7 @@ export type Database = {
         Insert: {
           amount: number
           business_day_id: string
+          cash_count_id: string | null
           cash_account_id: string
           category_id?: string | null
           created_at?: string
@@ -402,6 +424,7 @@ export type Database = {
         Update: {
           amount?: number
           business_day_id?: string
+          cash_count_id?: string | null
           cash_account_id?: string
           category_id?: string | null
           created_at?: string
@@ -1353,6 +1376,14 @@ export type Database = {
       can_operate: { Args: never; Returns: boolean }
       cancel_expense_obligation: {
         Args: { p_obligation_id: string; p_reason: string }
+        Returns: string
+      }
+      finish_cash_day: {
+        Args: { p_date: string; p_expected_cash: number; p_expected_bank: number }
+        Returns: string
+      }
+      record_cash_count: {
+        Args: { p_id: string; p_date: string; p_expected_cash: number; p_expected_bank: number; p_cash: number; p_bank: number; p_note: string; p_confirm: boolean }
         Returns: string
       }
       close_business_day: {

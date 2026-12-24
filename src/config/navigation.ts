@@ -41,12 +41,6 @@ export const navigationItems = [
     roles: operatorRoles,
   },
   {
-    href: "/cierre-diario",
-    label: "Arqueo de caja",
-    icon: "closure",
-    roles: operatorRoles,
-  },
-  {
     href: "/reportes",
     label: "Reportes",
     icon: "reports",

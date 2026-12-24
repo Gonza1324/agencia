@@ -55,3 +55,39 @@ export const closureDateSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
   .refine((value) => value <= getArgentinaDateKey());
+
+const signedAmount = z
+  .string()
+  .regex(/^-?\d+(?:\.\d{1,2})?$/)
+  .transform(Number)
+  .pipe(z.number().finite());
+export const cashSnapshotSchema = z.object({
+  businessDate: operationalDateSchema,
+  expectedCash: signedAmount,
+  expectedBank: signedAmount,
+});
+export const countSchema = dailyClosureSchema
+  .merge(cashSnapshotSchema)
+  .extend({
+    requestId: z.string().uuid(),
+    confirmed: z.boolean(),
+  })
+  .superRefine((v, ctx) => {
+    if (
+      v.expectedCash !== v.countedCashAmount ||
+      v.expectedBank !== v.reportedBankAmount
+    ) {
+      if (!v.note)
+        ctx.addIssue({
+          code: "custom",
+          path: ["note"],
+          message: "Explicá la diferencia.",
+        });
+      if (!v.confirmed)
+        ctx.addIssue({
+          code: "custom",
+          path: ["confirmed"],
+          message: "Confirmá los nuevos saldos.",
+        });
+    }
+  });

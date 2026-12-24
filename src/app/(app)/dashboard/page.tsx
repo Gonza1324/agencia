@@ -63,9 +63,9 @@ const statusPresentation: Record<
 export default async function DashboardPage() {
   const dashboard = await getDailyDashboard();
   const hasClosureDifference =
-    Number(dashboard.closure?.cash_difference ?? 0) !== 0 ||
-    Number(dashboard.closure?.bank_difference ?? 0) !== 0;
-
+    dashboard.closure?.status === "closed" &&
+    (Number(dashboard.closure.cash_difference) !== 0 ||
+      Number(dashboard.closure.bank_difference) !== 0);
 
   return (
     <div className="space-y-6">
@@ -227,7 +227,7 @@ export default async function DashboardPage() {
                     : "Correcto"
             }
             helper={
-              dashboard.closure
+              dashboard.closure?.status === "closed"
                 ? `Efectivo ${formatMoney(
                     Number(dashboard.closure.cash_difference ?? 0),
                   )} · Banco ${formatMoney(
@@ -262,15 +262,17 @@ export default async function DashboardPage() {
               <p className="mt-1 text-sm">
                 {hasClosureDifference
                   ? `Efectivo: ${formatMoney(Number(dashboard.closure?.cash_difference ?? 0))} · Banco: ${formatMoney(Number(dashboard.closure?.bank_difference ?? 0))}`
-                  : "Revisá y guardá el arqueo cuando termine la operación."}
+                  : "Podés hacer un arqueo sin cerrar o finalizar la jornada desde Caja."}
               </p>
             </div>
             <Link
-              href="/cierre-diario"
+              href={
+                hasClosureDifference ? "/caja?view=cierre" : "/caja?view=arqueo"
+              }
               prefetch={false}
               className="text-sm font-semibold text-primary hover:underline"
             >
-              Ir al arqueo de caja
+              {hasClosureDifference ? "Revisar cierre" : "Ir al arqueo de caja"}
             </Link>
           </div>
         </section>

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   dailyClosureSchema,
+  countSchema,
   reopenBusinessDaySchema,
 } from "@/features/daily-closure/validations";
 
@@ -43,5 +44,36 @@ describe("daily closure validations", () => {
         reason: "x",
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("arqueo independiente del cierre", () => {
+  const count = {
+    businessDate: "2025-01-02",
+    requestId: "00000000-0000-4000-8000-000000000001",
+    countedCashAmount: "10.01",
+    reportedBankAmount: "0",
+    expectedCash: "10.01",
+    expectedBank: "0",
+    confirmed: false,
+  };
+  it("no pide un ajuste si los dos saldos coinciden", () =>
+    expect(countSchema.safeParse(count).success).toBe(true));
+  it("exige nota y confirmación incluso por un centavo", () => {
+    const diff = { ...count, expectedBank: "0.01" };
+    expect(
+      countSchema.safeParse({ ...diff, confirmed: true, note: "  " }).success,
+    ).toBe(false);
+    expect(countSchema.safeParse({ ...diff, note: "Diferencia" }).success).toBe(
+      false,
+    );
+    expect(
+      countSchema.safeParse({ ...diff, note: "Diferencia", confirmed: true })
+        .success,
+    ).toBe(true);
+  });
+  it("exige identificar el conteo y ambos saldos de referencia", () => {
+    for (const k of ["requestId", "expectedCash", "expectedBank"])
+      expect(countSchema.safeParse({ ...count, [k]: "" }).success).toBe(false);
   });
 });
