@@ -22,14 +22,39 @@ describe("expenseObligationSchema", () => {
 });
 
 describe("payExpenseSchema", () => {
-  it("rejects payments on Sunday", () => {
-    expect(
-      payExpenseSchema.safeParse({
-        obligationId: "11111111-1111-4111-8111-111111111111",
-        businessDate: "2026-08-02",
-        cashAccountId: "22222222-2222-4222-8222-222222222222",
-      }).success,
-    ).toBe(false);
+  const split = {
+    obligationId: "11111111-1111-4111-8111-111111111111",
+    businessDate: "2026-08-03",
+    cashAccountId: "22222222-2222-4222-8222-222222222222",
+    bankAccountId: "33333333-3333-4333-8333-333333333333",
+    cashAmount: "55000.12",
+    bankAmount: "44999.88",
+  };
+  it.each([
+    split,
+    { ...split, bankAmount: "0", bankAccountId: undefined },
+    { ...split, cashAmount: "0", cashAccountId: undefined },
+  ])("accepts payment with the matching accounts: %o", (payment) => {
+    expect(payExpenseSchema.safeParse(payment).success).toBe(true);
+  });
+  it.each([
+    { businessDate: "2026-08-02" },
+    { bankAmount: "-1" },
+    { cashAmount: "1.234" },
+    { cashAccountId: undefined },
+    { bankAccountId: undefined },
+    { bankAccountId: split.cashAccountId },
+    { cashAmount: "0" },
+    {
+      cashAmount: "0",
+      bankAmount: "0",
+      cashAccountId: undefined,
+      bankAccountId: undefined,
+    },
+  ])("rejects invalid payments: %o", (changes) => {
+    expect(payExpenseSchema.safeParse({ ...split, ...changes }).success).toBe(
+      false,
+    );
   });
 });
 

@@ -19,7 +19,7 @@ export const getExpensePageData = cache(
         supabase
           .from("expense_obligations")
           .select(
-            "*, category:cash_categories(id, name), paid_account:cash_accounts(id, name)",
+            "*, category:cash_categories(id, name), paid_account:cash_accounts(id, name), payments:cash_movements!cash_movements_related_expense_obligation_id_fkey(amount,account:cash_accounts(name,type))",
             { count: "exact" },
           )
           .eq("status", status)

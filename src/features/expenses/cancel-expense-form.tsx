@@ -20,7 +20,7 @@ export function CancelExpenseForm({ id }: { id: string }) {
   return (
     <form
       action={formAction}
-      className="mt-3 min-w-72 space-y-3 rounded-md border border-destructive/30 bg-background p-3"
+      className="w-full space-y-3 rounded-md border border-destructive/30 bg-background p-3 text-foreground"
       onSubmit={(event) => {
         if (
           !window.confirm(

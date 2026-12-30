@@ -1635,6 +1635,17 @@ export type Database = {
         }
         Returns: string
       }
+      pay_expense_by_method: {
+        Args: {
+          p_bank_account_id?: string
+          p_bank_amount: number
+          p_business_date: string
+          p_cash_account_id?: string
+          p_cash_amount: number
+          p_obligation_id: string
+        }
+        Returns: string
+      }
       pay_expense_obligation: {
         Args: {
           p_business_date: string

@@ -145,35 +145,52 @@ export async function cancelExpenseObligationAction(
   redirect(`/gastos?cancelled=${id}`);
 }
 
-export async function payExpenseObligationAction(formData: FormData) {
+export async function payExpenseObligationAction(
+  _previous: string,
+  formData: FormData,
+): Promise<string> {
   const parsed = payExpenseSchema.safeParse({
     obligationId: formData.get("obligationId"),
     businessDate: formData.get("businessDate"),
-    cashAccountId: formData.get("cashAccountId"),
+    cashAccountId: formData.get("cashAccountId") || undefined,
+    bankAccountId: formData.get("bankAccountId") || undefined,
+    cashAmount: formData.get("cashAmount"),
+    bankAmount: formData.get("bankAmount"),
   });
 
   if (!parsed.success) {
-    redirect("/gastos?error=validation");
+    return "Revisá las cuentas y los importes. Los domingos no se registran pagos.";
   }
 
   const { supabase } = await requireOperator();
-  const { error } = await supabase.rpc("pay_expense_obligation", {
+  const { error } = await supabase.rpc("pay_expense_by_method", {
     p_obligation_id: parsed.data.obligationId,
     p_business_date: parsed.data.businessDate,
     p_cash_account_id: parsed.data.cashAccountId,
+    p_bank_account_id: parsed.data.bankAccountId,
+    p_cash_amount: parsed.data.cashAmount,
+    p_bank_amount: parsed.data.bankAmount,
   });
 
   if (error) {
-    const code = error.message.includes("saldo")
-      ? "balance"
-      : error.message.includes("cerrado")
-        ? "closed"
-        : "save";
-    redirect(`/gastos?error=${code}`);
+    const messages: Record<string, string> = {
+      P2001: "La fecha de pago no es válida. Actualizá la página.",
+      P2002: "La obligación ya no está pendiente. Actualizá la página.",
+      P2003: "El total cambió. Actualizá la página para revisar el importe.",
+      P2004: "La cuenta ya no está disponible. Actualizá la página.",
+      P2005: "No hay suficiente efectivo. Revisá la distribución del pago.",
+      P2006: "El saldo del banco no alcanza para la transferencia.",
+      "55000": "La caja de hoy está cerrada. Reabrila antes de pagar.",
+    };
+    return (
+      messages[error.code] ??
+      "No pudimos confirmar el pago. Revisá el historial antes de repetirlo."
+    );
   }
 
   revalidatePath("/gastos");
   revalidatePath("/caja");
+  revalidatePath("/reportes");
   revalidatePath("/dashboard");
   redirect(`/gastos?paid=${parsed.data.obligationId}`);
 }

@@ -24,17 +24,34 @@ export const expenseObligationSchema = z.object({
     .transform((value) => value || undefined),
 });
 
-export const payExpenseSchema = z.object({
-  obligationId: z.string().uuid("Gasto inválido"),
-  businessDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Seleccioná una fecha válida")
-    .refine(
-      (value) => new Date(`${value}T12:00:00Z`).getUTCDay() !== 0,
-      "El domingo no es un día operativo",
-    ),
-  cashAccountId: z.string().uuid("Seleccioná una cuenta"),
-});
+const paymentAmount = z.coerce
+  .number()
+  .finite()
+  .nonnegative()
+  .lt(1e12)
+  .refine((value) => Number(value.toFixed(2)) === value);
+export const payExpenseSchema = z
+  .object({
+    obligationId: z.string().uuid("Gasto inválido"),
+    businessDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Seleccioná una fecha válida")
+      .refine(
+        (value) => new Date(`${value}T12:00:00Z`).getUTCDay() !== 0,
+        "El domingo no es un día operativo",
+      ),
+    cashAccountId: z.string().uuid().optional(),
+    bankAccountId: z.string().uuid().optional(),
+    cashAmount: paymentAmount,
+    bankAmount: paymentAmount,
+  })
+  .refine(
+    ({ cashAccountId, bankAccountId, cashAmount, bankAmount }) =>
+      (cashAmount > 0 || bankAmount > 0) &&
+      Boolean(cashAccountId) === cashAmount > 0 &&
+      Boolean(bankAccountId) === bankAmount > 0 &&
+      cashAccountId !== bankAccountId,
+  );
 
 export const expenseObligationIdSchema = z
   .string()

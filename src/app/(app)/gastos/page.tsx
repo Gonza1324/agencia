@@ -139,9 +139,9 @@ export default async function ExpensesPage({
               return (
                 <article
                   key={obligation.id}
-                  className="grid gap-4 p-5 lg:grid-cols-[1fr_auto] lg:items-center"
+                  className="grid items-start gap-4 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_auto]"
                 >
-                  <div>
+                  <div className="[overflow-wrap:anywhere]">
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="font-semibold">
                         {obligation.description}
@@ -189,12 +189,12 @@ export default async function ExpensesPage({
                       </p>
                     ) : null}
                   </div>
-                  <div className="flex flex-col items-end gap-3">
-                    <strong className="text-xl">
-                      {formatMoney(Number(obligation.amount))}
-                    </strong>
-                    {obligation.status === "pending" ? (
-                      <>
+                  <div className="space-y-1 lg:text-right">
+                    <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 lg:justify-end">
+                      <strong className="text-xl font-semibold tabular-nums tracking-tight">
+                        {formatMoney(Number(obligation.amount))}
+                      </strong>
+                      {obligation.status === "pending" && (
                         <Payment
                           accounts={accounts}
                           today={today}
@@ -202,37 +202,38 @@ export default async function ExpensesPage({
                           amount={obligation.amount}
                           name={obligation.description}
                         />
-                        <div className="flex items-start justify-end gap-2">
-                          <Link
-                            href={`/gastos/${obligation.id}/editar`}
-                            prefetch={false}
-                            className={cn(
-                              buttonVariants({
-                                size: "sm",
-                                variant: "secondary",
-                              }),
-                            )}
-                          >
-                            <Pencil className="h-4 w-4" aria-hidden="true" />
-                            Editar
-                          </Link>
-                          <details className="relative">
-                            <summary
-                              className={cn(
-                                buttonVariants({
-                                  size: "sm",
-                                  variant: "secondary",
-                                }),
-                                "cursor-pointer list-none text-destructive",
-                              )}
-                            >
-                              <XCircle className="h-4 w-4" aria-hidden="true" />
-                              Anular obligación
-                            </summary>
-                            <CancelExpenseForm id={obligation.id} />
-                          </details>
-                        </div>
-                      </>
+                      )}
+                    </div>
+                    {obligation.status === "pending" ? (
+                      <div className="flex flex-wrap items-start gap-x-5 text-sm font-medium text-muted-foreground lg:justify-end">
+                        <Link
+                          href={`/gastos/${obligation.id}/editar`}
+                          prefetch={false}
+                          className="inline-flex min-h-11 items-center gap-1.5 hover:text-primary hover:underline"
+                        >
+                          <Pencil className="h-4 w-4" aria-hidden="true" />
+                          Editar
+                        </Link>
+                        <details className="open:w-full open:text-left">
+                          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 hover:text-destructive hover:underline">
+                            <XCircle className="h-4 w-4" aria-hidden="true" />
+                            Anular obligación
+                          </summary>
+                          <CancelExpenseForm id={obligation.id} />
+                        </details>
+                      </div>
+                    ) : obligation.status === "paid" &&
+                      obligation.payments.length ? (
+                      <ul className="space-y-1 text-sm text-muted-foreground">
+                        {obligation.payments.map(({ account, amount }) => (
+                          <li key={account.type}>
+                            {account.type === "cash"
+                              ? "Efectivo"
+                              : "Transferencia"}{" "}
+                            ({account.name}) · {formatMoney(Number(amount))}
+                          </li>
+                        ))}
+                      </ul>
                     ) : obligation.paid_account ? (
                       <p className="text-sm text-muted-foreground">
                         Pagado desde {obligation.paid_account.name}
