@@ -30,6 +30,7 @@ const movementLabels = {
   prize_credit: "Saldo a favor por premios",
   overpayment_credit: "Saldo a favor por pago excedente",
   debt_payment: "Pago de deuda",
+  credit_payout: "Pago de saldo a favor",
   positive_adjustment: "Ajuste que aumenta deuda",
   negative_adjustment: "Ajuste que reduce deuda",
   compensation: "Compensación",
@@ -134,6 +135,11 @@ export default async function SubagentAccountPage({
         <details className="panel">
           <summary>Registrar movimiento</summary>
           <SubagentAccountForm
+            key={
+              data.subagent.id + ":" + balance + ":" + (notices.created ?? "")
+            }
+            payoutId={crypto.randomUUID()}
+            subagentName={data.subagent.name}
             accounts={data.accounts}
             balance={balance}
             subagentId={data.subagent.id}

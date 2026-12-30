@@ -1,5 +1,5 @@
 export type CashFormState = {
-  status: "idle" | "error";
+  status: "idle" | "error" | "saved";
   message?: string;
   fieldErrors?: Record<string, string[] | undefined>;
 };

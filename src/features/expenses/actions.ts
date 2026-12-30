@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireOperator } from "@/features/auth/guards";
+import { getArgentinaDateKey } from "@/lib/operational-days";
+import { parseLotteryDeposit } from "./lottery";
 import type { ExpenseFormState } from "@/features/expenses/state";
 import {
   cancelExpenseObligationSchema,
@@ -27,7 +29,10 @@ export async function createExpenseObligationAction(
   _previousState: ExpenseFormState,
   formData: FormData,
 ): Promise<ExpenseFormState> {
-  const parsed = parseExpenseForm(formData);
+  const lottery = formData.get("preset") === "lottery";
+  const parsed = lottery
+    ? parseLotteryDeposit(formData, getArgentinaDateKey())
+    : parseExpenseForm(formData);
 
   if (!parsed.success) {
     return {
@@ -56,7 +61,7 @@ export async function createExpenseObligationAction(
 
   revalidatePath("/gastos");
   revalidatePath("/dashboard");
-  redirect(`/gastos?created=${id}`);
+  redirect(`/gastos?created=${id}${lottery ? "&preset=lottery" : ""}`);
 }
 
 export async function updateExpenseObligationAction(
@@ -79,18 +84,15 @@ export async function updateExpenseObligationAction(
   }
 
   const { supabase } = await requireOperator();
-  const { data: id, error } = await supabase.rpc(
-    "update_expense_obligation",
-    {
-      p_obligation_id: parsedId.data,
-      p_description: parsed.data.description,
-      p_category_id: parsed.data.categoryId,
-      p_amount: parsed.data.amount,
-      p_due_date: parsed.data.dueDate,
-      p_recurrence_months: parsed.data.recurrenceMonths ?? undefined,
-      p_notes: parsed.data.notes ?? undefined,
-    },
-  );
+  const { data: id, error } = await supabase.rpc("update_expense_obligation", {
+    p_obligation_id: parsedId.data,
+    p_description: parsed.data.description,
+    p_category_id: parsed.data.categoryId,
+    p_amount: parsed.data.amount,
+    p_due_date: parsed.data.dueDate,
+    p_recurrence_months: parsed.data.recurrenceMonths ?? undefined,
+    p_notes: parsed.data.notes ?? undefined,
+  });
 
   if (error) {
     return {
@@ -124,13 +126,10 @@ export async function cancelExpenseObligationAction(
   }
 
   const { supabase } = await requireOperator();
-  const { data: id, error } = await supabase.rpc(
-    "cancel_expense_obligation",
-    {
-      p_obligation_id: parsed.data.obligationId,
-      p_reason: parsed.data.reason,
-    },
-  );
+  const { data: id, error } = await supabase.rpc("cancel_expense_obligation", {
+    p_obligation_id: parsed.data.obligationId,
+    p_reason: parsed.data.reason,
+  });
 
   if (error) {
     return {

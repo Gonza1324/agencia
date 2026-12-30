@@ -1,11 +1,11 @@
 import Link from "next/link";
 
 import { CashMovementForm } from "@/features/cash/cash-movement-form";
-import { getCashPageData } from "@/features/cash/queries";
+import { getCashMovementOptions } from "@/features/cash/queries";
 import { getArgentinaDateKey } from "@/lib/operational-days";
 
 export default async function NewCashMovementPage() {
-  const { accounts, categories } = await getCashPageData();
+  const { accounts, categories } = await getCashMovementOptions();
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">

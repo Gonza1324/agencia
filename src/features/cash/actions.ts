@@ -63,6 +63,7 @@ export async function createCashMovementAction(
 
   revalidatePath("/caja");
   revalidatePath("/dashboard");
+  if (formData.get("dialog") === "yes") return { status: "saved" };
   redirect(`/caja?created=${id}`);
 }
 

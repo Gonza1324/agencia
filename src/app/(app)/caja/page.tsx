@@ -2,7 +2,9 @@ import { DayPanel } from "@/features/daily-closure/day-panel";
 import { Pager } from "@/components/ui/history";
 import { formatDateKey } from "@/lib/formatters";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, Landmark, Plus, Wallet } from "lucide-react";
+import { ArrowDown, ArrowUp, Landmark, Wallet } from "lucide-react";
+import { CashMovementDialog } from "@/features/cash/cash-movement-dialog";
+import { getArgentinaDateKey } from "@/lib/operational-days";
 
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -12,6 +14,7 @@ import { formatDateTime, formatMoney } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 
 const typeLabels: Record<string, string> = {
+  credit_payout: "Pago de saldo a favor",
   income: "Ingreso",
   expense: "Egreso",
   withdrawal: "Retiro",
@@ -30,7 +33,8 @@ export default async function CashPage({
       ? params.view
       : "movimientos";
   const data = view === "movimientos" ? await getCashPageData(params) : null;
-  const { summary, owner } = data ?? (await getCashBalances());
+  const { summary, owner, accounts, categories } =
+    data ?? (await getCashBalances());
   const date = params.date ? "&date=" + encodeURIComponent(params.date) : "";
 
   return (
@@ -51,10 +55,11 @@ export default async function CashPage({
               Categorías
             </Link>
           )}
-          <Link href="/caja/nuevo" className={cn(buttonVariants())}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Nuevo movimiento
-          </Link>
+          <CashMovementDialog
+            accounts={accounts}
+            categories={categories}
+            today={getArgentinaDateKey()}
+          />
         </div>
       </header>
 
@@ -264,7 +269,9 @@ function Movements({
                     {movement.category?.name ?? "—"}
                   </td>
                   <td data-label="Descripción" className="px-5 py-4">
-                    {movement.description ?? movement.owner_name ?? "—"}
+                    {movement.settlement?.subagent
+                      ? `${movement.settlement.subagent.name} · ${movement.settlement.subagent.machine_code}`
+                      : (movement.description ?? movement.owner_name ?? "—")}
                   </td>
                   <td
                     data-label="Importe"

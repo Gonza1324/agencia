@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export const manualAccountMovementTypes = [
   "debt_payment",
+  "credit_payout",
   "positive_adjustment",
   "negative_adjustment",
   "compensation",
@@ -17,6 +18,7 @@ export const subagentAccountMovementSchema = z
         "El domingo no es un día operativo",
       ),
     subagentId: z.string().uuid("Subagente inválido"),
+    payoutId: z.string().uuid().optional(),
     type: z.enum(manualAccountMovementTypes),
     amount: z.preprocess(
       (value) => Number(value),
@@ -34,15 +36,41 @@ export const subagentAccountMovementSchema = z
       .transform((value) => value || undefined),
   })
   .superRefine((value, context) => {
-    if (value.type === "debt_payment" && !value.cashAccountId) {
+    const payout = value.type === "credit_payout";
+    const movesCash = payout || value.type === "debt_payment";
+    if (payout && !value.payoutId) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "Seleccioná la cuenta donde ingresó el pago",
+        message: "Actualizá la página antes de pagar",
+        path: ["type"],
+      });
+    }
+    if (
+      payout &&
+      (!Number.isSafeInteger(Math.round(value.amount * 100)) ||
+        value.amount >= 1e12 ||
+        Number(value.amount.toFixed(2)) !== value.amount)
+    ) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Ingresá un monto válido con hasta dos decimales",
+        path: ["amount"],
+      });
+    }
+    if (
+      movesCash &&
+      !z.string().uuid().safeParse(value.cashAccountId).success
+    ) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: payout
+          ? "Seleccioná de dónde sale el pago"
+          : "Seleccioná la cuenta donde ingresó el pago",
         path: ["cashAccountId"],
       });
     }
 
-    if (value.type !== "debt_payment" && !value.notes) {
+    if (!movesCash && !value.notes) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
         message: "El ajuste o compensación requiere una nota",

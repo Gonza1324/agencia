@@ -4,6 +4,7 @@ import { CalendarClock, Pencil, Plus, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Payment } from "@/features/expenses/payment";
+import { LotteryDepositDialog } from "@/features/expenses/lottery-deposit-dialog";
 import { Pager } from "@/components/ui/history";
 import { pageNumber } from "@/lib/pages";
 import { CancelExpenseForm } from "@/features/expenses/cancel-expense-form";
@@ -15,6 +16,7 @@ import { cn } from "@/lib/utils";
 type ExpensesPageProps = {
   searchParams: Promise<{
     created?: string;
+    preset?: string;
     cancelled?: string;
     error?: string;
     paid?: string;
@@ -35,6 +37,7 @@ export default async function ExpensesPage({
       : "pending";
   const {
     accounts,
+    categories,
     obligations: visibleObligations,
     summary,
     total,
@@ -49,14 +52,21 @@ export default async function ExpensesPage({
             Controlá vencimientos y registrá el pago en Caja cuando corresponda.
           </p>
         </div>
-        <Link
-          href="/gastos/nuevo"
-          prefetch={false}
-          className={cn(buttonVariants())}
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Nueva obligación
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <LotteryDepositDialog
+            key={params.created}
+            categories={categories}
+            today={today}
+          />
+          <Link
+            href="/gastos/nuevo"
+            prefetch={false}
+            className={cn(buttonVariants())}
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Nueva obligación
+          </Link>
+        </div>
       </header>
 
       {params.created || params.paid || params.updated || params.cancelled ? (
@@ -70,7 +80,9 @@ export default async function ExpensesPage({
               ? "La obligación se actualizó correctamente."
               : params.cancelled
                 ? "La obligación se canceló y quedó guardada en el historial."
-                : "La obligación se creó correctamente."}
+                : params.preset === "lottery"
+                  ? "Depósito a Lotería agendado. Quedó pendiente de pago."
+                  : "La obligación se creó correctamente."}
         </p>
       ) : null}
       {params.error ? (

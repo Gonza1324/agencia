@@ -125,6 +125,12 @@ main
 dialog {
   min-width: 0;
 }
+html:has(.cash-dialog[open]) {
+  overflow: hidden;
+}
+.cash-dialog {
+  scroll-padding-block: 5rem 9rem;
+}
 main {
   max-width: 100rem;
   margin-inline: auto;

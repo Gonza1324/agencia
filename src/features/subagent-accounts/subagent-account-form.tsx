@@ -6,6 +6,7 @@ import { useFormStatus } from "react-dom";
 import { LoaderCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import type { SubagentAccountMovementInput } from "@/features/subagent-accounts/validations";
 import { createSubagentAccountMovementAction } from "@/features/subagent-accounts/actions";
 import {
   initialSubagentAccountFormState,
@@ -25,38 +26,63 @@ export function SubagentAccountForm({
   accounts,
   balance,
   subagentId,
+  subagentName,
+  payoutId,
   today,
 }: {
   accounts: Account[];
   balance: number;
   subagentId: string;
+  subagentName: string;
+  payoutId: string;
   today: string;
 }) {
-  const [type, setType] = useState<
-    | ""
-    | "compensation"
-    | "debt_payment"
-    | "negative_adjustment"
-    | "positive_adjustment"
-  >(balance > 0 ? "debt_payment" : "");
+  const [type, setType] = useState<SubagentAccountMovementInput["type"]>(
+    balance < 0
+      ? "credit_payout"
+      : balance > 0
+        ? "debt_payment"
+        : "positive_adjustment",
+  );
   const [amount, setAmount] = useState("");
+  const payout = type === "credit_payout";
+  const overLimit = payout && Number(amount) > -balance;
+  const sign = payout || type === "positive_adjustment" ? 1 : -1;
   const next =
-    balance + (type === "positive_adjustment" ? 1 : -1) * Number(amount);
+    (Math.round(balance * 100) + sign * Math.round(Number(amount) * 100)) / 100;
   const [state, formAction] = useActionState<
     SubagentAccountFormState,
     FormData
   >(createSubagentAccountMovementAction, initialSubagentAccountFormState);
-  const isPayment = type === "debt_payment";
+  const isPayment = payout || type === "debt_payment";
 
   return (
-    <form action={formAction} className="space-y-5">
-      {balance <= 0 && (
+    <form
+      action={formAction}
+      className="space-y-5"
+      onSubmit={(event) => {
+        if (!payout) return;
+        const data = new FormData(event.currentTarget);
+        const account = accounts.find(
+          (a) => a.id === data.get("cashAccountId"),
+        );
+        if (
+          !account ||
+          !window.confirm(
+            `¿Registrás un pago de ${formatMoney(Number(amount))} a ${subagentName} desde ${account.name}?\nSaldo a favor restante: ${formatMoney(Math.abs(next))}.`,
+          )
+        )
+          event.preventDefault();
+      }}
+    >
+      {payout && <input type="hidden" name="payoutId" value={payoutId} />}
+      {balance === 0 && (
         <p>
           No hay deuda para cobrar. Solo se puede registrar un ajuste que
           aumente el saldo deudor.
         </p>
       )}
-      {type && amount && (
+      {amount && !overLimit && (
         <p>
           Saldo previsto: {formatMoney(Math.abs(balance))}{" "}
           {balance < 0 ? "a favor" : "de deuda"} → {formatMoney(Math.abs(next))}{" "}
@@ -81,15 +107,15 @@ export function SubagentAccountForm({
             name="type"
             required
             value={type}
-            onChange={(event) => setType(event.target.value as typeof type)}
+            onChange={(event) => {
+              setType(event.target.value as typeof type);
+              setAmount("");
+            }}
           >
-            {balance <= 0 ? (
-              <option disabled value="">
-                Elegí una operación
-              </option>
-            ) : (
-              <option value="debt_payment">Pago de deuda</option>
+            {balance < 0 && (
+              <option value="credit_payout">Pagar saldo a favor</option>
             )}
+            {balance > 0 && <option value="debt_payment">Pago de deuda</option>}
             <option disabled={balance <= 0} value="negative_adjustment">
               Ajuste que reduce deuda
             </option>
@@ -101,25 +127,41 @@ export function SubagentAccountForm({
             </option>
           </select>
         </Field>
-        <Field label="Monto" error={state.fieldErrors?.amount}>
-          <input
-            className={fieldClassName}
-            type="number"
-            name="amount"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            min="0.01"
-            max={
-              balance <= 0 || type === "positive_adjustment"
-                ? undefined
-                : balance
+        <div>
+          <Field
+            label="Monto"
+            error={
+              overLimit
+                ? ["El pago supera el saldo a favor."]
+                : state.fieldErrors?.amount
             }
-            step="0.01"
-            required
-          />
-        </Field>
+          >
+            <input
+              className={fieldClassName}
+              type="number"
+              name="amount"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              min="0.01"
+              max={
+                type === "positive_adjustment" ? undefined : Math.abs(balance)
+              }
+              step="0.01"
+              required
+            />
+          </Field>
+          {payout && (
+            <button
+              type="button"
+              className="mt-2 text-sm font-medium text-primary underline"
+              onClick={() => setAmount((-balance).toFixed(2))}
+            >
+              Completar total · {formatMoney(-balance)}
+            </button>
+          )}
+        </div>
         <Field
-          label="Cuenta de ingreso"
+          label={payout ? "Cuenta de salida" : "Cuenta de ingreso"}
           error={state.fieldErrors?.cashAccountId}
         >
           <select
@@ -151,19 +193,23 @@ export function SubagentAccountForm({
           maxLength={500}
           required={!isPayment}
           placeholder={
-            isPayment
-              ? "Referencia opcional del cobro"
-              : "Explicá el motivo del movimiento"
+            payout
+              ? "Referencia opcional del pago"
+              : isPayment
+                ? "Referencia opcional del cobro"
+                : "Explicá el motivo del movimiento"
           }
         />
       </Field>
 
       <p className="rounded-md border bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
-        {isPayment
-          ? "El pago ingresará en Caja y reducirá la deuda en una sola operación."
-          : type === "positive_adjustment"
-            ? "Este ajuste aumentará el saldo adeudado."
-            : "Este movimiento reducirá la deuda. El sistema impedirá generar saldo a favor."}
+        {payout
+          ? "El pago se descontará de la cuenta elegida y del saldo a favor. No se computará como gasto."
+          : isPayment
+            ? "El pago ingresará en Caja y reducirá la deuda en una sola operación."
+            : type === "positive_adjustment"
+              ? "Este ajuste reduce el saldo a favor o aumenta la deuda. No mueve dinero de Caja."
+              : "Este movimiento reducirá la deuda. El sistema impedirá generar saldo a favor."}
       </p>
 
       {state.message ? (
@@ -173,9 +219,7 @@ export function SubagentAccountForm({
       ) : null}
 
       <div className="flex justify-end border-t pt-4">
-        <SubmitButton
-          disabled={balance <= 0 && type !== "positive_adjustment"}
-        />
+        <SubmitButton disabled={overLimit} payout={payout} />
       </div>
     </form>
   );
@@ -201,7 +245,13 @@ function Field({
   );
 }
 
-function SubmitButton({ disabled }: { disabled: boolean }) {
+function SubmitButton({
+  disabled,
+  payout,
+}: {
+  disabled: boolean;
+  payout: boolean;
+}) {
   const { pending } = useFormStatus();
 
   return (
@@ -209,7 +259,11 @@ function SubmitButton({ disabled }: { disabled: boolean }) {
       {pending ? (
         <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
       ) : null}
-      {pending ? "Registrando..." : "Registrar movimiento"}
+      {pending
+        ? "Registrando..."
+        : payout
+          ? "Registrar pago"
+          : "Registrar movimiento"}
     </Button>
   );
 }

@@ -17,6 +17,7 @@ export async function createSubagentAccountMovementAction(
   const parsed = subagentAccountMovementSchema.safeParse({
     businessDate: formData.get("businessDate"),
     subagentId: formData.get("subagentId"),
+    payoutId: formData.get("payoutId") ?? undefined,
     type: formData.get("type"),
     amount: formData.get("amount"),
     cashAccountId: formData.get("cashAccountId") ?? "",
@@ -32,19 +33,45 @@ export async function createSubagentAccountMovementAction(
   }
 
   const { supabase } = await requireOperator();
-  const { data: id, error } = await supabase.rpc(
-    "create_subagent_account_movement",
-    {
-      p_business_date: parsed.data.businessDate,
-      p_subagent_id: parsed.data.subagentId,
-      p_type: parsed.data.type,
-      p_amount: parsed.data.amount,
-      p_cash_account_id: parsed.data.cashAccountId ?? undefined,
-      p_notes: parsed.data.notes ?? undefined,
-    },
-  );
+  const input = {
+    p_business_date: parsed.data.businessDate,
+    p_subagent_id: parsed.data.subagentId,
+    p_amount: parsed.data.amount,
+    p_notes: parsed.data.notes,
+  };
+  const { data: id, error } =
+    parsed.data.type === "credit_payout"
+      ? await supabase.rpc("pay_subagent_credit", {
+          ...input,
+          p_id: parsed.data.payoutId!,
+          p_cash_account_id: parsed.data.cashAccountId!,
+        })
+      : await supabase.rpc("create_subagent_account_movement", {
+          ...input,
+          p_type: parsed.data.type,
+          p_cash_account_id: parsed.data.cashAccountId,
+        });
 
   if (error) {
+    if (parsed.data.type === "credit_payout") {
+      const messages: Record<string, string> = {
+        "23505":
+          "El pago ya fue registrado. Actualizá la página antes de continuar.",
+        "55000": "La caja está cerrada. Reabrila antes de registrar el pago.",
+        P0002: "La cuenta seleccionada no está activa. Actualizá la página.",
+        P1001:
+          "El importe supera el saldo a favor vigente. Actualizá la página.",
+        P1002:
+          "Saldo insuficiente en la cuenta de salida. Elegí otra cuenta o reducí el monto.",
+        "22023": "Revisá el monto y la fecha operativa del pago.",
+      };
+      return {
+        status: "error",
+        message:
+          messages[error.code] ??
+          "No se pudo registrar el pago. Verificá el historial antes de reintentar.",
+      };
+    }
     return {
       status: "error",
       message: error.message.includes("día operativo está cerrado")
@@ -103,4 +130,7 @@ function revalidateAccountPaths(subagentId: string) {
   revalidatePath(`/subagentes/${subagentId}/cuenta-corriente`);
   revalidatePath("/dashboard");
   revalidatePath("/caja");
+  revalidatePath("/mi-cuenta");
+  revalidatePath("/reportes");
+  revalidatePath("/subagentes");
 }

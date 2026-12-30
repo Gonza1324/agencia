@@ -16,6 +16,11 @@ import {
 import { cn } from "@/lib/utils";
 
 type CashMovementFormProps = {
+  dialog?: {
+    cancel: () => void;
+    saved: () => void;
+    saving: (pending: boolean) => void;
+  };
   accounts: Array<{ id: string; name: string; type: "bank" | "cash" }>;
   categories: Array<{
     id: string;
@@ -29,6 +34,7 @@ const fieldClassName =
   "h-10 w-full rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring";
 
 export function CashMovementForm({
+  dialog,
   accounts,
   categories,
   today,
@@ -36,12 +42,39 @@ export function CashMovementForm({
   const [type, setType] = useState<
     "adjustment" | "expense" | "income" | "transfer" | "withdrawal"
   >("income");
-  const [state, formAction] = useActionState<CashFormState, FormData>(
-    createCashMovementAction,
+  const [state, formAction, pending] = useActionState<CashFormState, FormData>(
+    async (previous, data) => {
+      dialog?.saving(true);
+      try {
+        const result = await createCashMovementAction(previous, data);
+        if (result.status === "saved") dialog?.saved();
+        return result;
+      } finally {
+        dialog?.saving(false);
+      }
+    },
     initialCashFormState,
   );
   const [account, setAccount] = useState("");
   const [amount, setAmount] = useState("");
+  const [fields, setFields] = useState({
+    businessDate: today,
+    direction: "in",
+    categoryId: "",
+    ownerName: "",
+    description: "",
+    note: "",
+  });
+  function control(name: keyof typeof fields) {
+    return {
+      value: fields[name],
+      onChange: (
+        event: React.ChangeEvent<
+          HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+        >,
+      ) => setFields({ ...fields, [name]: event.target.value }),
+    };
+  }
   const target = accounts
     .filter((a) => a.id !== account)
     .sort((a, b) => a.id.localeCompare(b.id))[0];
@@ -57,14 +90,19 @@ export function CashMovementForm({
         : undefined;
 
   return (
-    <form action={formAction} className="space-y-6">
-      <div className="grid gap-5 md:grid-cols-2">
+    <form
+      action={formAction}
+      aria-busy={pending}
+      className={dialog ? "space-y-4 px-5 sm:px-6" : "space-y-6"}
+    >
+      {dialog && <input type="hidden" name="dialog" value="yes" />}
+      <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Fecha operativa" error={state.fieldErrors?.businessDate}>
           <input
             className={fieldClassName}
             type="date"
             name="businessDate"
-            defaultValue={today}
+            {...control("businessDate")}
             max={today}
             required
           />
@@ -74,7 +112,15 @@ export function CashMovementForm({
             className={fieldClassName}
             name="type"
             value={type}
-            onChange={(event) => setType(event.target.value as typeof type)}
+            onChange={(event) => {
+              setType(event.target.value as typeof type);
+              setFields({
+                ...fields,
+                categoryId: "",
+                ownerName: "",
+                direction: "in",
+              });
+            }}
           >
             <option value="income">Ingreso</option>
             <option value="expense">Egreso</option>
@@ -108,7 +154,11 @@ export function CashMovementForm({
           <input type="hidden" name="direction" value={fixedDirection} />
         ) : (
           <Field label="Dirección" error={state.fieldErrors?.direction}>
-            <select className={fieldClassName} name="direction">
+            <select
+              className={fieldClassName}
+              name="direction"
+              {...control("direction")}
+            >
               <option value="in">Entrada</option>
               <option value="out">Salida</option>
             </select>
@@ -121,7 +171,7 @@ export function CashMovementForm({
               key={type}
               name="categoryId"
               required
-              defaultValue=""
+              {...control("categoryId")}
             >
               <option value="">Seleccionar categoría</option>
               {availableCategories.map((c) => (
@@ -149,7 +199,7 @@ export function CashMovementForm({
             <select
               className={fieldClassName}
               name="ownerName"
-              defaultValue=""
+              {...control("ownerName")}
               required
             >
               <option value="" disabled>
@@ -169,6 +219,7 @@ export function CashMovementForm({
           <input
             className={fieldClassName}
             name="description"
+            {...control("description")}
             maxLength={160}
             placeholder="Concepto del movimiento"
           />
@@ -182,6 +233,7 @@ export function CashMovementForm({
         <textarea
           className="min-h-24 w-full rounded-md border bg-background px-3 py-2 text-sm"
           name="note"
+          {...control("note")}
           maxLength={500}
           required={type === "adjustment"}
         />
@@ -207,13 +259,30 @@ export function CashMovementForm({
         </p>
       ) : null}
 
-      <div className="flex justify-end gap-3 border-t pt-5">
-        <Link
-          href="/caja"
-          className={cn(buttonVariants({ variant: "secondary" }))}
-        >
-          Cancelar
-        </Link>
+      <div
+        className={cn(
+          "flex justify-end gap-3 border-t pt-5",
+          dialog &&
+            "sticky bottom-0 bg-card py-4 max-sm:flex-col-reverse max-sm:gap-2",
+        )}
+      >
+        {dialog ? (
+          <Button
+            variant="secondary"
+            type="button"
+            disabled={pending}
+            onClick={dialog.cancel}
+          >
+            Cancelar
+          </Button>
+        ) : (
+          <Link
+            href="/caja"
+            className={cn(buttonVariants({ variant: "secondary" }))}
+          >
+            Cancelar
+          </Link>
+        )}
         {(type !== "transfer" || target) && <SubmitButton />}
       </div>
     </form>

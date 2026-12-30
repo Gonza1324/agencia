@@ -18,6 +18,7 @@ import { formatDateKey, formatDateTime, formatMoney } from "@/lib/formatters";
 const movementLabels: Record<string, string> = {
   settlement_debt: "Deuda de rendición",
   debt_payment: "Pago de deuda",
+  credit_payout: "Pago de saldo a favor recibido",
   positive_adjustment: "Ajuste de deuda",
   negative_adjustment: "Ajuste a favor",
   compensation: "Compensación",

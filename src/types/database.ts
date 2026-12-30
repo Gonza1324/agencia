@@ -1624,6 +1624,17 @@ export type Database = {
       get_writable_current_business_day: { Args: never; Returns: string }
       is_internal_user: { Args: never; Returns: boolean }
       is_owner_admin: { Args: never; Returns: boolean }
+      pay_subagent_credit: {
+        Args: {
+          p_id: string
+          p_business_date: string
+          p_subagent_id: string
+          p_amount: number
+          p_cash_account_id: string
+          p_notes?: string
+        }
+        Returns: string
+      }
       pay_expense_obligation: {
         Args: {
           p_business_date: string
@@ -1713,6 +1724,7 @@ export type Database = {
         | "prize_credit"
         | "overpayment_credit"
         | "debt_payment"
+        | "credit_payout"
         | "positive_adjustment"
         | "negative_adjustment"
         | "compensation"
@@ -1727,6 +1739,7 @@ export type Database = {
         | "withdrawal"
         | "adjustment"
         | "transfer"
+        | "credit_payout"
       closure_status: "closed" | "reopened"
       expense_obligation_status: "pending" | "paid" | "cancelled"
       payment_method: "cash" | "bank_transfer"
@@ -1876,6 +1889,7 @@ export const Constants = {
         "prize_credit",
         "overpayment_credit",
         "debt_payment",
+        "credit_payout",
         "positive_adjustment",
         "negative_adjustment",
         "compensation",
@@ -1891,6 +1905,7 @@ export const Constants = {
         "withdrawal",
         "adjustment",
         "transfer",
+        "credit_payout",
       ],
       closure_status: ["closed", "reopened"],
       expense_obligation_status: ["pending", "paid", "cancelled"],

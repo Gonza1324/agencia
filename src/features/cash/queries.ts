@@ -5,12 +5,12 @@ import { requireOperator, requireOwnerAdmin } from "@/features/auth/guards";
 
 export const getCashPageData = cache(
   async (params: Record<string, string> = {}) => {
-    const { supabase, profile } = await requireOperator();
+    const { supabase } = await requireOperator();
     const page = pageNumber(params.page);
     let query = supabase
       .from("cash_movements")
       .select(
-        "*,business_day:business_days!inner(date),settlement:daily_settlements(settlement_date),unit:maquinola_settlements(settlement_date),account:cash_accounts(id,name,type),category:cash_categories(id,name,type)",
+        "*,business_day:business_days!inner(date),settlement:daily_settlements(settlement_date,subagent:subagents(name,machine_code)),unit:maquinola_settlements(settlement_date),account:cash_accounts(id,name,type),category:cash_categories(id,name,type)",
         { count: "exact" },
       );
     if (params.account && /^[a-f0-9-]{36}$/.test(params.account))
@@ -35,57 +35,44 @@ export const getCashPageData = cache(
     if (params.origin === "expenses")
       query = query.not("related_expense_obligation_id", "is", null);
     if (
-      ["income", "expense", "adjustment", "withdrawal", "transfer"].includes(
-        params.type,
-      )
+      [
+        "income",
+        "expense",
+        "adjustment",
+        "withdrawal",
+        "transfer",
+        "credit_payout",
+      ].includes(params.type)
     )
       query = query.eq(
         "type",
         params.type as
-          "income" | "expense" | "adjustment" | "withdrawal" | "transfer",
+          | "income"
+          | "expense"
+          | "adjustment"
+          | "withdrawal"
+          | "transfer"
+          | "credit_payout",
       );
-    const [summaryResult, movementsResult, accountsResult, categoriesResult] =
-      await Promise.all([
-        supabase.rpc("get_cash_summary"),
-        query
-          .order("created_at", { ascending: false })
-          .order("id")
-          .range((page - 1) * 40, page * 40 - 1),
-        supabase
-          .from("cash_accounts")
-          .select("id, name, type")
-          .eq("status", "active")
-          .order("name"),
-        supabase
-          .from("cash_categories")
-          .select("id, name, type")
-          .eq("status", "active")
-          .order("type")
-          .order("name"),
-      ]);
+    const [balances, movementsResult] = await Promise.all([
+      getCashBalances(),
+      query
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range((page - 1) * 40, page * 40 - 1),
+    ]);
 
-    if (summaryResult.error) {
-      throw new Error(
-        `No se pudieron calcular los saldos: ${summaryResult.error.message}`,
-      );
-    }
     if (movementsResult.error) {
       throw new Error(
         `No se pudieron cargar los movimientos: ${movementsResult.error.message}`,
       );
     }
-    if (accountsResult.error || categoriesResult.error) {
-      throw new Error("No se pudo cargar la configuración de Caja.");
-    }
 
     return {
-      owner: profile.role === "owner_admin",
+      ...balances,
       page,
       total: movementsResult.count ?? 0,
-      accounts: accountsResult.data,
-      categories: categoriesResult.data,
       movements: movementsResult.data,
-      summary: summaryResult.data[0],
     };
   },
 );
@@ -105,9 +92,32 @@ export const getCashCategories = cache(async () => {
   return data;
 });
 
+export const getCashMovementOptions = cache(async () => {
+  const { supabase } = await requireOperator();
+  const [accounts, categories] = await Promise.all([
+    supabase
+      .from("cash_accounts")
+      .select("id, name, type")
+      .eq("status", "active")
+      .order("name"),
+    supabase
+      .from("cash_categories")
+      .select("id, name, type")
+      .eq("status", "active")
+      .order("type")
+      .order("name"),
+  ]);
+  if (accounts.error || categories.error)
+    throw new Error("No se pudo cargar la configuración de Caja.");
+  return { accounts: accounts.data, categories: categories.data };
+});
+
 export const getCashBalances = cache(async () => {
   const { supabase, profile } = await requireOperator();
-  const { data, error } = await supabase.rpc("get_cash_summary").single();
+  const [{ data, error }, options] = await Promise.all([
+    supabase.rpc("get_cash_summary").single(),
+    getCashMovementOptions(),
+  ]);
   if (error) throw new Error("No se pudieron calcular los saldos de Caja.");
-  return { summary: data, owner: profile.role === "owner_admin" };
+  return { ...options, summary: data, owner: profile.role === "owner_admin" };
 });
